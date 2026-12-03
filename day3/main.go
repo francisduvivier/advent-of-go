@@ -17,13 +17,14 @@ func main() {
 	var lines = strings.Split(data, "\n")
 	fmt.Printf("data has %dx%d size \n", len(lines), len(lines[0]))
 	part1Solution := solvePart1(lines)
-	fmt.Printf("total squares is %d", part1Solution)
+	fmt.Printf("Part 1: total squares is %d\n", part1Solution)
 
 	testPart2(`.#...
 ....#
 .....
 #....
 ...#.`, 1)
+
 	testPart2(`#...#
 .....
 .....
@@ -38,12 +39,12 @@ func main() {
 #######
 #######`, 196)
 	part2Solution := solvePart2(lines)
-	fmt.Printf("total squares is %d", part2Solution)
+	fmt.Printf("Part 2: total squares is %d\n", part2Solution)
 }
 func testPart2(data string, result int) {
 	part2TestSol := solvePart2(strings.Split(data, "\n"))
 	if part2TestSol != result {
-		panic(fmt.Sprintf("expected %d, but got %d", result, part2TestSol))
+		panic(fmt.Sprintf("expected %d, but got %d\n", result, part2TestSol))
 	}
 }
 
@@ -72,15 +73,23 @@ func solvePart2(lines []string) int {
 func countRotatedSquaresBotRight(row int, col int, lines []string) int {
 	squares := 0
 	for rowOffset := 0; rowOffset < len(lines[0]); rowOffset++ {
-		for colOffset := 0; colOffset < len(lines); colOffset++ {
-			squares += hasTreesBotRightRotated(row, rowOffset, col, colOffset, lines)
+		for colOffset := 1; colOffset < len(lines); colOffset++ {
+			if hasTreesBotRightRotated(row, rowOffset, col, colOffset, lines) {
+				squares++
+			}
 		}
 	}
 	return squares
 }
 
-func hasTreesBotRightRotated(row int, offset int, col int, offset2 int, lines []string) int {
-	return 0 //todo
+func hasTreesBotRightRotated(row int, rowOffset int, col int, colOffset int, lines []string) bool {
+	rowToCheck := row + rowOffset
+	colToCheck := col + colOffset
+	return isTree(rowToCheck, colToCheck, lines) && isTree(row+colOffset, col-rowOffset, lines) && isTree(row+rowOffset+colOffset, colToCheck-rowOffset, lines)
+}
+
+func isTree(rowToCheck int, colToCheck int, lines []string) bool {
+	return rowToCheck >= 0 && rowToCheck < len(lines) && colToCheck >= 0 && colToCheck < len(lines[rowToCheck]) && lines[rowToCheck][colToCheck] == '#'
 }
 
 func countSquaresBotRight(row int, col int, lines []string) int {
