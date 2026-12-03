@@ -16,10 +16,7 @@ func check(e error) {
 
 var DAY = "day2"
 
-// TIP <p>To run your code, right-click the code and select <b>Run</b>.</p> <p>Alternatively, click
-// the <icon src="AllIcons.Actions.Execute"/> icon in the gutter and select the <b>Run</b> menu item from here.</p>
 func main() {
-	//input := "input.txt"
 	part1SampleTest("obbvb", 16)
 	part1SampleTest("roygbv", 11)
 	part1SampleTest("vbgyor", 30)

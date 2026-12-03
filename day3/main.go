@@ -5,20 +5,22 @@ import (
 	"strings"
 )
 
-func check(e error) {
-	if e != nil {
-		panic(e)
-	}
-}
-
 func main() {
 
 	data := getData()
 	var lines = strings.Split(data, "\n")
 	fmt.Printf("data has %dx%d size \n", len(lines), len(lines[0]))
+
 	part1Solution := solvePart1(lines)
 	fmt.Printf("Part 1: total squares is %d\n", part1Solution)
 
+	testSamplesPart2()
+
+	part2Solution := solvePart2(lines)
+	fmt.Printf("Part 2: total squares is %d\n", part2Solution)
+}
+
+func testSamplesPart2() {
 	testPart2(`.#...
 ....#
 .....
@@ -38,9 +40,8 @@ func main() {
 #######
 #######
 #######`, 196)
-	part2Solution := solvePart2(lines)
-	fmt.Printf("Part 2: total squares is %d\n", part2Solution)
 }
+
 func testPart2(data string, result int) {
 	part2TestSol := solvePart2(strings.Split(data, "\n"))
 	if part2TestSol != result {
