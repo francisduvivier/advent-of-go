@@ -1,18 +1,11 @@
 package main
 
 import (
+	"advent-of-go"
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"strings"
 )
-
-func check(e error) {
-	if e != nil {
-		panic(e)
-	}
-}
 
 var DAY = "day2"
 
@@ -23,12 +16,13 @@ func main() {
 	part1SampleTest("vvvvvv", 35)
 
 	fmt.Printf("Solving [%s] Part 1 for [%s]\n", DAY, "real")
-	solution := solvePart1(readFile("input.txt"))
+	input := advent_of_go.ReadInput(DAY, "input.txt")
+	solution := solvePart1(input)
 	fmt.Print("Part 1 solution is [%s]\n", solution)
 	part2SampleTest("rybryb", 32)
 
 	fmt.Printf("Solving [%s] Part 2 for [%s]\n", DAY, "real")
-	solution2 := solvePart2(readFile("input.txt"))
+	solution2 := solvePart2(input)
 	fmt.Print("Part 2 solution is [%s]\n", solution2)
 }
 
@@ -46,13 +40,6 @@ func part2SampleTest(sampleInput string, expected int) {
 	if result != expected {
 		panic(fmt.Sprintf("Should be %d but was %d", expected, result))
 	}
-}
-
-func readFile(relPath string) string {
-	path := filepath.Join(DAY, relPath)
-	data, err := os.ReadFile(path)
-	check(err)
-	return string(data)
 }
 
 func solvePart1(inputString string) int {
