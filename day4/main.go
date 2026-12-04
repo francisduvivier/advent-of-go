@@ -111,7 +111,7 @@ func resolveQuestionMark(offset int, size int, line string) string {
 			return "(" + string(val) + "|[?])"
 		}
 	}
-	return "(.)"
+	return "([?])"
 }
 
 func solvePart2(lines []string) int {
