@@ -17,19 +17,20 @@ func main() {
 	fmt.Printf("input has %dx%d size \n", len(lines), len(lines[0]))
 
 	part1Solution := solvePart1(lines)
-	fmt.Printf("Part 1: total squares is %d\n", part1Solution)
+	fmt.Printf("Part 1: total instructions is %d\n", part1Solution)
 
-	testSamplesPart2()
-
-	part2Solution := solvePart2(lines)
-	fmt.Printf("Part 2: total squares is %d\n", part2Solution)
+	//testSamplesPart2()
+	//part2Solution := solvePart2(lines)
+	//fmt.Printf("Part 2: total instructions is %d\n", part2Solution)
 }
 
 func testSamplesPart2() {
 
 }
 func testSamplesPart1() {
-	testPart1(ReadLines(DAY, "sample.txt"), 16)
+	//testPart1(ReadLines(DAY, "sample.txt"), 16)
+	testLine := []string{"???y?g?"}
+	testPart1(testLine, 3)
 }
 
 func testPart1(sampleLines []string, expected int) {
@@ -50,7 +51,7 @@ func solvePart1(lines []string) int {
 	sol := 0
 	for _, line := range lines {
 		matcherLength := findMinMatcherLength(line)
-		fmt.Printf("\nLine %d matcher length is %d\n\n", line, matcherLength)
+		fmt.Printf("\nLine %s matcher length is %d\n", line, matcherLength)
 		sol += matcherLength
 	}
 	return sol
@@ -74,7 +75,7 @@ func checkLen(size int, line string) bool {
 		fullMatcher = fullMatcher + nextMatcher
 	}
 	if rest != 0 {
-		_, nextMatcherPart := makeMatchers(rest, line)
+		nextMatcherPart := regexp.MustCompile("^([^)]+[)]){" + strconv.Itoa(rest) + "}").FindString(nextMatcher)
 		fullMatcher = fullMatcher + nextMatcherPart
 	}
 
@@ -88,18 +89,29 @@ func makeMatchers(size int, line string) (string, string) {
 	linePart := line[:size]
 	firstMatcher := strings.ReplaceAll(linePart, "?", "(.)")
 	firstMatcher = regexp.MustCompile("([^.()])").ReplaceAllString(firstMatcher, "(${1}|[?])")
-	nextMatcher := makeNextMatcher(firstMatcher, linePart)
+	nextMatcher := makeNextMatcher(firstMatcher, linePart, line)
 	return firstMatcher, nextMatcher
 }
 
-func makeNextMatcher(firstMatcher string, part string) string {
+func makeNextMatcher(firstMatcher string, part string, line string) string {
 	nextMatcher := firstMatcher
-	for i := 0; i < len(part); i++ {
+	size := len(part)
+	for i := 0; i < size; i++ {
 		if part[i] == '?' {
-			nextMatcher = strings.Replace(nextMatcher, "(.)", "${"+strconv.Itoa(i+1)+"}", 1)
+			nextMatcher = strings.Replace(nextMatcher, "(.)", resolveQuestionMark(i, size, line), 1)
 		}
 	}
 	return nextMatcher
+}
+
+func resolveQuestionMark(offset int, size int, line string) string {
+	for i := size + offset; i < len(line); i += size {
+		val := line[i]
+		if val != '?' {
+			return "(" + string(val) + "|[?])"
+		}
+	}
+	return "(.)"
 }
 
 func solvePart2(lines []string) int {
