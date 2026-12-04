@@ -4,7 +4,6 @@ import (
 	. "advent-of-go"
 	"fmt"
 	"regexp"
-	"strconv"
 	"strings"
 )
 
@@ -19,16 +18,16 @@ func main() {
 	part1Solution := solvePart1(lines)
 	fmt.Printf("Part 1: total instructions is %d\n", part1Solution)
 
-	//testSamplesPart2()
-	//part2Solution := solvePart2(lines)
-	//fmt.Printf("Part 2: total instructions is %d\n", part2Solution)
+	testSamplesPart2()
+	part2Solution := solvePart2(lines)
+	fmt.Printf("Part 2: total instructions is %d\n", part2Solution)
 }
 
 func testSamplesPart2() {
-
+	testPart2(ReadLines(DAY, "sample2.txt"), 16)
 }
 func testSamplesPart1() {
-	//testPart1(ReadLines(DAY, "sample.txt"), 16)
+	testPart1(ReadLines(DAY, "sample.txt"), 16)
 	testLine := []string{"???y?g?"}
 	testPart1(testLine, 3)
 }
@@ -40,10 +39,10 @@ func testPart1(sampleLines []string, expected int) {
 	}
 }
 
-func testPart2(data string, result int) {
-	part2TestSol := solvePart2(strings.Split(data, "\n"))
-	if part2TestSol != result {
-		panic(fmt.Sprintf("Part 2 Sample expected %d, but got %d\n", result, part2TestSol))
+func testPart2(sampleLines []string, expected int) {
+	solution := solvePart2(sampleLines)
+	if solution != expected {
+		panic(fmt.Sprintf("Part 2 expected %d but got %d", expected, solution))
 	}
 }
 
@@ -59,6 +58,7 @@ func solvePart1(lines []string) int {
 
 func findMinMatcherLength(line string) int {
 	for matchLength := 1; matchLength <= len(line); matchLength++ {
+		fmt.Printf("checking len %d/%d\n", matchLength, len(line))
 		if checkLen(matchLength, line) {
 			return matchLength
 		}
@@ -70,19 +70,27 @@ func checkLen(size int, line string) bool {
 	// ro?ro?r?g
 	firstMatcher, nextMatcher := makeMatchers(size, line)
 	fullMatcher := firstMatcher
-	rest := len(line) % size
+	restSize := len(line) % size
 	for currLen := size * 2; currLen <= len(line); currLen += size {
 		fullMatcher = fullMatcher + nextMatcher
 	}
-	if rest != 0 {
-		nextMatcherPart := regexp.MustCompile("^([^)]+[)]){" + strconv.Itoa(rest) + "}").FindString(nextMatcher)
+	if restSize != 0 {
+		nextMatcherPart := makeNextRestMatcher(nextMatcher, restSize)
 		fullMatcher = fullMatcher + nextMatcherPart
 	}
 
-	fmt.Printf("First matcher [%d] is %s\n", size, firstMatcher)
-	fmt.Printf("nextMatcher matcher [%d] is %s\n", size, nextMatcher)
-	fmt.Printf("fullMatcher matcher [%d] is %s\n", size, fullMatcher)
+	//fmt.Printf("First matcher [%d] is %s\n", size, firstMatcher)
+	//fmt.Printf("nextMatcher matcher [%d] is %s\n", size, nextMatcher)
+	//fmt.Printf("fullMatcher matcher [%d] is %s\n", size, fullMatcher)
 	return regexp.MustCompile("^" + fullMatcher + "$").MatchString(line)
+}
+
+func makeNextRestMatcher(nextMatcher string, restSize int) string {
+	currIndex := 0
+	for currCount := 0; currCount < restSize; currCount++ {
+		currIndex += strings.Index(nextMatcher[currIndex:], ")") + 1
+	}
+	return nextMatcher[:currIndex]
 }
 
 func makeMatchers(size int, line string) (string, string) {
@@ -115,6 +123,5 @@ func resolveQuestionMark(offset int, size int, line string) string {
 }
 
 func solvePart2(lines []string) int {
-	sol := 0
-	return sol
+	return findMinMatcherLength(strings.Join(lines, ""))
 }
