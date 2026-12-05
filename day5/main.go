@@ -19,10 +19,10 @@ func main() {
 	part1Solution := solvePart1(lines)
 	fmt.Printf("Part 1: total instructions is %d\n", part1Solution)
 
-	testPart2(strings.Split("[9] [*9] [/2] [1->9] [oct] [bksp]", " "), 4268)
+	testPart2(strings.Split("[9] [*9] [/2] [1->9] [oct] [bksp]", " "), 35332647)
 
 	part2Solution := solvePart2(lines)
-	fmt.Printf("Part 1: total instructions is %d\n", part2Solution)
+	fmt.Printf("Part 2: total instructions is %d\n", part2Solution)
 
 }
 
@@ -40,8 +40,9 @@ func testPart1(sampleLines []string, expected int64) {
 func testPart2(sampleLines []string, expected int64) {
 	solution := solvePart2(sampleLines)
 	if solution != expected {
-		panic(fmt.Sprintf("Part 1 expected %d but got %d", expected, solution))
+		panic(fmt.Sprintf("Part 2 expected %d but got %d", expected, solution))
 	}
+	fmt.Printf("Part 2 Sample passed! total instructions is %d\n", solution)
 }
 
 type CommandType int
@@ -103,28 +104,31 @@ func solvePart2(lines []string) int64 {
 	commands := parseCommands(lines)
 	var options = make(map[int]bool, 0)
 	options[0] = true
-	lastOptions := addAllOptionsRec2(options, commands)
-	return sumOptions(lastOptions)
+	allOptions := make(map[int]bool, 0)
+	addALl(allOptions, options)
+
+	addAllOptionsRec2(allOptions, options, commands)
+	return sumOptions(allOptions)
 }
 
-func addAllOptionsRec2(options map[int]bool, commands []Command) map[int]bool {
+func addAllOptionsRec2(allOptions map[int]bool, options map[int]bool, commands []Command) {
 	if len(options) == 0 {
-		return options
+		return
 	}
 	newOptions := make(map[int]bool, 0)
 	for i := 0; i < len(commands); i++ {
 		for option, _ := range options {
 			newOption := apply(option, commands[i])
-			if !options[newOption] && newOption <= 4096 {
+			if !allOptions[newOption] && newOption < 10000 {
 				newOptions[newOption] = true
+				allOptions[newOption] = true
 			}
 		}
 	}
-	join(options, addAllOptionsRec2(newOptions, commands))
-	return options
+	addAllOptionsRec2(allOptions, newOptions, commands)
 }
 
-func join(options map[int]bool, addOptions map[int]bool) {
+func addALl(options map[int]bool, addOptions map[int]bool) {
 	for option, _ := range addOptions {
 		options[option] = true
 	}
