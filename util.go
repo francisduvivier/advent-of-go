@@ -3,6 +3,7 @@ package advent_of_go
 import (
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 )
 
@@ -29,4 +30,10 @@ func Check(err error) {
 	if err != nil {
 		panic(err)
 	}
+}
+
+func ToInt(base8String string) int {
+	octalized, err := strconv.Atoi(base8String)
+	Check(err)
+	return octalized
 }
