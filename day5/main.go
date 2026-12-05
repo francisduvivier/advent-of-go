@@ -55,7 +55,7 @@ type Command struct {
 func apply(input int, cmd Command) int {
 	switch cmd.typ {
 	case MUL:
-		return input * input
+		return input * cmd.val1
 	case APPEND:
 		return input*10 + cmd.val1
 	case OCT:
