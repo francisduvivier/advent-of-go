@@ -8,7 +8,7 @@ import (
 	"strings"
 )
 
-const DAY = "day4"
+const DAY = "day5"
 
 func main() {
 	testSamplesPart1()
