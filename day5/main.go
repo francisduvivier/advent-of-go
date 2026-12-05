@@ -156,7 +156,7 @@ func parseCommand(cmdString string) Command {
 	}
 	if replacePattern.MatchString(cmdString) {
 		return Command{
-			typ:  BKSP,
+			typ:  REPLACE,
 			val1: ToInt(cmdString[1:2]),
 			val2: ToInt(cmdString[4:5]),
 		}
