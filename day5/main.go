@@ -19,6 +19,11 @@ func main() {
 	part1Solution := solvePart1(lines)
 	fmt.Printf("Part 1: total instructions is %d\n", part1Solution)
 
+	testPart2(strings.Split("[9] [*9] [/2] [1->9] [oct] [bksp]", " "), 4268)
+
+	part2Solution := solvePart2(lines)
+	fmt.Printf("Part 1: total instructions is %d\n", part2Solution)
+
 }
 
 func testSamplesPart1() {
@@ -27,6 +32,13 @@ func testSamplesPart1() {
 
 func testPart1(sampleLines []string, expected int64) {
 	solution := solvePart1(sampleLines)
+	if solution != expected {
+		panic(fmt.Sprintf("Part 1 expected %d but got %d", expected, solution))
+	}
+}
+
+func testPart2(sampleLines []string, expected int64) {
+	solution := solvePart2(sampleLines)
 	if solution != expected {
 		panic(fmt.Sprintf("Part 1 expected %d but got %d", expected, solution))
 	}
@@ -83,10 +95,40 @@ func solvePart1(lines []string) int64 {
 	commands := parseCommands(lines)
 	var options = make(map[int]bool, 0)
 	options[0] = true
-	lastOptions := addAllOptionsRec(options, commands, 3)
+	lastOptions := addAllOptionsRec1(options, commands, 3)
 	return sumOptions(lastOptions)
 }
 
+func solvePart2(lines []string) int64 {
+	commands := parseCommands(lines)
+	var options = make(map[int]bool, 0)
+	options[0] = true
+	lastOptions := addAllOptionsRec2(options, commands)
+	return sumOptions(lastOptions)
+}
+
+func addAllOptionsRec2(options map[int]bool, commands []Command) map[int]bool {
+	if len(options) == 0 {
+		return options
+	}
+	newOptions := make(map[int]bool, 0)
+	for i := 0; i < len(commands); i++ {
+		for option, _ := range options {
+			newOption := apply(option, commands[i])
+			if !options[newOption] && newOption <= 4096 {
+				newOptions[newOption] = true
+			}
+		}
+	}
+	join(options, addAllOptionsRec2(newOptions, commands))
+	return options
+}
+
+func join(options map[int]bool, addOptions map[int]bool) {
+	for option, _ := range addOptions {
+		options[option] = true
+	}
+}
 func sumOptions(options map[int]bool) int64 {
 	var sum int64 = 0
 	for val, _ := range options {
@@ -95,7 +137,7 @@ func sumOptions(options map[int]bool) int64 {
 	return sum
 }
 
-func addAllOptionsRec(options map[int]bool, commands []Command, remaining int) map[int]bool {
+func addAllOptionsRec1(options map[int]bool, commands []Command, remaining int) map[int]bool {
 	if remaining == 0 {
 		return options
 	}
@@ -106,7 +148,7 @@ func addAllOptionsRec(options map[int]bool, commands []Command, remaining int) m
 			newOptions[newOption] = true
 		}
 	}
-	return addAllOptionsRec(newOptions, commands, remaining-1)
+	return addAllOptionsRec1(newOptions, commands, remaining-1)
 }
 
 func parseCommands(lines []string) []Command {
