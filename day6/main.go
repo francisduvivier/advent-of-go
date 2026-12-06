@@ -3,7 +3,7 @@ package main
 import (
 	. "advent-of-go"
 	"fmt"
-	"slices"
+	"strings"
 )
 
 const DAY = "day6"
@@ -34,34 +34,87 @@ func testPart1(sampleLines []string, expected int) {
 
 func solvePart1(lines []string) int {
 	connMap := parseConnections(lines)
-	costMap := make(map[int]map[int]int)
-	// plan: rough: 1. find edge nodes, find shortest path to each edge node.
-	// choose "start" classify opposite, p1, p2
-	// find shortest from opposite to p2.
-	//take middle from start to p1 and middle from opposite to p2,
-	//find shortest path from middle to middle.
-	edgeNodes := findEdgeNodes(connMap)
-	start := edgeNodes[0]
-	opposite := findOpposite(start, edgeNodes, connMap)
-	p1 := edgeNodes[1]
-	p2 := edgeNodes[2]
-	if p1 == opposite {
-		p1 = edgeNodes[3]
-	}
-	if p2 == opposite {
-		p2 = edgeNodes[3]
-	}
+	lowestCostToSideMap := make(map[int]int)
 
-	left := slices.IndexFunc(edgeNodes)
 	// simpler but maybe computationally worse plan: for all nodes, find shortest path to side, take worst,
 	//actually not that, bad, from the moment you have shorter path, you can stop
+	fillCostMap(lowestCostToSideMap, connMap)
 
-	return 0 // TODO
+	return findKeyForMaxValue(lowestCostToSideMap)
 }
 
-func parseConnections(lines []string) map[int]int {
-	connMap := make(map[int]int)
-	// TODO
+func fillCostMap(lowestCostToSideMap map[int]int, connMap map[int][]int) {
+	sides := findSides(connMap)
+	addAllValue(lowestCostToSideMap, sides, 0)
+	newQueue := sides
+
+	for len(newQueue) > 0 {
+		queue := newQueue
+		for _, nodeId := range queue {
+			//addBetterConnections(newQueue, nodeId, lowestCostToSideMap, connMap)
+			nodeCost := lowestCostToSideMap[nodeId]
+			for _, connection := range connMap[nodeId] {
+				newConnectionCost := nodeCost + 1
+				bestCost, ok := lowestCostToSideMap[connection]
+				if !ok || bestCost > newConnectionCost {
+					lowestCostToSideMap[connection] = newConnectionCost
+					newQueue = append(newQueue, connection)
+				}
+			}
+		}
+	}
+}
+
+func addAll(destination map[int]int, source map[int]int) {
+	for option, val := range source {
+		destination[option] = val
+	}
+}
+func addAllValue(destination map[int]int, source []int, val int) {
+	for _, key := range source {
+		destination[key] = val
+	}
+}
+
+func findSides(connMap map[int][]int) []int {
+	startQueue := make([]int, 0)
+	for key, val := range connMap {
+		if len(val) <= 3 {
+			startQueue = append(startQueue, key)
+		}
+	}
+	return startQueue
+}
+
+func findKeyForMaxValue(costMap map[int]int) int {
+	maxVal := 0
+	maxKey := 0
+	for key, val := range costMap {
+		if val > maxVal {
+			maxVal = val
+			maxKey = key
+		}
+	}
+	return maxKey
+}
+
+func parseConnections(lines []string) map[int][]int {
+	connMap := make(map[int][]int)
+	for _, line := range lines {
+		parts := strings.Split(line, "-")
+		connId := ToInt(parts[0])
+		connMap[connId] = make([]int, 0)
+		connections := strings.Split(parts[1], ",")
+		for _, otherIdStr := range connections {
+			otherId := ToInt(otherIdStr)
+			_, ok := connMap[otherId]
+			if !ok {
+				connMap[otherId] = make([]int, 0)
+			}
+			connMap[otherId] = append(connMap[otherId], connId)
+			connMap[connId] = append(connMap[connId], otherId)
+		}
+	}
 	return connMap
 }
 
@@ -74,5 +127,5 @@ func testPart2(sampleLines []string, expected int) {
 }
 
 func solvePart2(lines []string) int {
-
+	return 0
 }

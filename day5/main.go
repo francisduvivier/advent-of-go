@@ -105,7 +105,7 @@ func solvePart2(lines []string) int64 {
 	var options = make(map[int]bool, 0)
 	options[0] = true
 	allOptions := make(map[int]bool, 0)
-	addALl(allOptions, options)
+	addAll(allOptions, options)
 
 	addAllOptionsRec2(allOptions, options, commands)
 	return sumOptions(allOptions)
@@ -128,7 +128,7 @@ func addAllOptionsRec2(allOptions map[int]bool, options map[int]bool, commands [
 	addAllOptionsRec2(allOptions, newOptions, commands)
 }
 
-func addALl(options map[int]bool, addOptions map[int]bool) {
+func addAll(options map[int]bool, addOptions map[int]bool) {
 	for option, _ := range addOptions {
 		options[option] = true
 	}
