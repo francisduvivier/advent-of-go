@@ -18,9 +18,9 @@ func main() {
 	part1Solution := solvePart1(lines)
 	fmt.Printf("Part 1: solution is %s\n", part1Solution)
 
-	testPart2(ReadLines(DAY, "sample.txt"), map[string]string{"1": "11,20", "2": "10,22", "3": "12,20"}, "7", "12,22")
+	testPart2(ReadLines(DAY, "sample.txt"), map[string][]int{"1": {11, 20}, "2": {10, 22}, "3": {12, 20}}, "7", "12,22")
 
-	part2Solution := solvePart2(lines, map[string]string{"1": "47,30", "2": "29,59", "3": "56,35"}, "2026")
+	part2Solution := solvePart2(lines, map[string][]int{"1": {47, 30}, "2": {29, 59}, "3": {56, 35}}, "2026")
 	fmt.Printf("Part 2: solution is %s\n", part2Solution)
 
 }
@@ -128,7 +128,7 @@ func parseConnections(lines []string) map[string][]string {
 	return connMap
 }
 
-func testPart2(sampleLines []string, coordMappings map[string]string, targetId string, expected string) {
+func testPart2(sampleLines []string, coordMappings map[string][]int, targetId string, expected string) {
 	solution := solvePart2(sampleLines, coordMappings, targetId)
 	if solution != expected {
 		panic(fmt.Sprintf("Part 2 expected %s but got %s", expected, solution))
@@ -136,7 +136,7 @@ func testPart2(sampleLines []string, coordMappings map[string]string, targetId s
 	fmt.Printf("Part 2 Sample passed! solution is %s\n", solution)
 }
 
-func solvePart2(lines []string, coordMappings map[string]string, targetId string) string {
+func solvePart2(lines []string, coordMappings map[string][]int, targetId string) string {
 	connMap := parseConnections(lines)
 	_, corners := findSides(connMap)
 
@@ -151,13 +151,49 @@ func solvePart2(lines []string, coordMappings map[string]string, targetId string
 	return mapCoordinates(targetId, rowCoordMap, colCoordMap, coordMappings) // TODO TODO
 }
 
-func mapCoordinates(id string, rowMap map[string]int, colMap map[string]int, mappings map[string]string) string {
-	oRow := rowMap[id]
-	tRow := mapCoord(oRow, getRowMappings(mappings))
-	oCol := colMap[id]
-	tCol := mapCoord(oCol, getColMappings(mappings))
-	// TODO
+func mapCoordinates(id string, rowMap map[string]int, colMap map[string]int, mappings map[string][]int) string {
+	tRow, rotated := getTransformedCoord(id, mappings, rowMap, false)
+	tCol, rotated2 := getTransformedCoord(id, mappings, colMap, false)
+	if rotated == rotated2 {
+		panic("rotation for row and col not matching")
+	}
+	if rotated {
+		return strconv.Itoa(tCol) + "," + strconv.Itoa(tRow)
+	}
 	return strconv.Itoa(tRow) + "," + strconv.Itoa(tCol)
+}
+
+func getTransformedCoord(id string, mappings map[string][]int, oCoordMap map[string]int, rotated bool) (int, bool) {
+	targetCoordMap := make(map[string]int)
+	mappedKeys := make([]string, 3)
+	i := 0
+	for key, rowCol := range mappings {
+		mappedKeys[i] = key
+		i++
+		if rotated {
+			targetCoordMap[key] = rowCol[1]
+
+		} else {
+			targetCoordMap[key] = rowCol[0]
+		}
+	}
+	tRowDiff1 := targetCoordMap[mappedKeys[1]] - targetCoordMap[mappedKeys[0]]
+	oRowDiff1 := oCoordMap[mappedKeys[1]] - oCoordMap[mappedKeys[0]]
+	tRowDiff2 := targetCoordMap[mappedKeys[2]] - targetCoordMap[mappedKeys[0]]
+	oRowDiff2 := oCoordMap[mappedKeys[2]] - oCoordMap[mappedKeys[0]]
+	expectedORowDiff2 := tRowDiff2 * (oRowDiff1 / tRowDiff1)
+
+	if oRowDiff2 != expectedORowDiff2 {
+		if rotated {
+			panic("getTransformedRow still not working after rotate")
+		}
+		return getTransformedCoord(id, mappings, oCoordMap, true)
+	}
+
+	oRowDiff := oCoordMap[id] - oCoordMap[mappedKeys[0]]
+	tRowDiff := oRowDiff * (oRowDiff1 / tRowDiff1)
+	tRow := targetCoordMap[mappedKeys[0]] + tRowDiff
+	return tRow, rotated
 }
 
 func fillSideCostMap(lowestCostToSideMap map[string]int, connMap map[string][]string, sideSeedId string) {
