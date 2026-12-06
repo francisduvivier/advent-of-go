@@ -104,7 +104,10 @@ func parseConnections(lines []string) map[int][]int {
 	for _, line := range lines {
 		parts := strings.Split(line, "-")
 		connId := ToInt(parts[0])
-		connMap[connId] = make([]int, 0)
+		_, ok := connMap[connId]
+		if !ok {
+			connMap[connId] = make([]int, 0)
+		}
 		connections := strings.Split(parts[1], ",")
 		for _, otherIdStr := range connections {
 			otherId := ToInt(otherIdStr)
