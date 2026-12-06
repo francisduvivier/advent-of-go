@@ -3,6 +3,7 @@ package main
 import (
 	. "advent-of-go"
 	"fmt"
+	"strconv"
 	"strings"
 )
 
@@ -17,10 +18,10 @@ func main() {
 	part1Solution := solvePart1(lines)
 	fmt.Printf("Part 1: solution is %s\n", part1Solution)
 
-	//testPart2(strings.Split("[9] [*9] [/2] [1->9] [oct] [bksp]", " "), 35332647)
-	//
-	//part2Solution := solvePart2(lines)
-	//fmt.Printf("Part 2: solution is %d\n", part2Solution)
+	testPart2(ReadLines(DAY, "sample.txt"), map[string]string{"1": "11,20", "2": "10,22", "3": "12,20"}, "7", "12,22")
+
+	part2Solution := solvePart2(lines, map[string]string{"1": "47,30", "2": "29,59", "3": "56,35"}, "2026")
+	fmt.Printf("Part 2: solution is %s\n", part2Solution)
 
 }
 
@@ -127,14 +128,78 @@ func parseConnections(lines []string) map[string][]string {
 	return connMap
 }
 
-func testPart2(sampleLines []string, expected int) {
-	solution := solvePart2(sampleLines)
+func testPart2(sampleLines []string, coordMappings map[string]string, targetId string, expected string) {
+	solution := solvePart2(sampleLines, coordMappings, targetId)
 	if solution != expected {
 		panic(fmt.Sprintf("Part 2 expected %s but got %s", expected, solution))
 	}
-	fmt.Printf("Part 2 Sample passed! solution is %d\n", solution)
+	fmt.Printf("Part 2 Sample passed! solution is %s\n", solution)
 }
 
-func solvePart2(lines []string) int {
-	return 0
+func solvePart2(lines []string, coordMappings map[string]string, targetId string) string {
+	connMap := parseConnections(lines)
+	_, corners := findSides(connMap)
+
+	// Randomly chosen Original
+	topLeftCorner := corners[0]
+	topSideStart := connMap[topLeftCorner][0]
+	rowCoordMap := make(map[string]int)
+	fillSideCostMap(rowCoordMap, connMap, topSideStart)
+	leftSideStart := connMap[topLeftCorner][1]
+	colCoordMap := make(map[string]int)
+	fillSideCostMap(colCoordMap, connMap, leftSideStart)
+	return mapCoordinates(targetId, rowCoordMap, colCoordMap, coordMappings) // TODO TODO
+}
+
+func mapCoordinates(id string, rowMap map[string]int, colMap map[string]int, mappings map[string]string) string {
+	row := 0
+	col := 0
+	// TODO
+	return strconv.Itoa(row) + "," + strconv.Itoa(col)
+}
+
+func fillSideCostMap(lowestCostToSideMap map[string]int, connMap map[string][]string, sideSeedId string) {
+	sides := addConnectedSides(lowestCostToSideMap, connMap, sideSeedId)
+	newQueue := sides
+
+	for len(newQueue) > 0 {
+		queue := newQueue
+		newQueue = make([]string, 0)
+		for _, nodeId := range queue {
+			//addBetterConnections(newQueue, nodeId, lowestCostToSideMap, connMap)
+			nodeCost := lowestCostToSideMap[nodeId]
+			for _, otherId := range connMap[nodeId] {
+				newConnectionCost := nodeCost + 1
+				bestCost, ok := lowestCostToSideMap[otherId]
+				if !ok || bestCost > newConnectionCost {
+					lowestCostToSideMap[otherId] = newConnectionCost
+					newQueue = append(newQueue, otherId)
+				}
+			}
+		}
+	}
+}
+
+func addConnectedSides(lowestCostToSideMap map[string]int, connMap map[string][]string, seedId string) []string {
+	newQueue := []string{seedId}
+	lowestCostToSideMap[seedId] = 0
+	sides := make([]string, 1)
+	sides[0] = seedId
+	for len(newQueue) > 0 {
+		queue := newQueue
+		newQueue = make([]string, 0)
+		for _, nodeId := range queue {
+			for _, otherId := range connMap[nodeId] {
+				_, ok := lowestCostToSideMap[otherId]
+				if !ok && len(connMap[otherId]) <= 3 {
+					lowestCostToSideMap[otherId] = 0
+					sides = append(sides, otherId)
+					if len(connMap[otherId]) == 3 {
+						newQueue = append(newQueue, otherId)
+					}
+				}
+			}
+		}
+	}
+	return sides
 }
