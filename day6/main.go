@@ -53,6 +53,8 @@ func solvePart1(lines []string) int {
 	}
 
 	left := slices.IndexFunc(edgeNodes)
+	// simpler but maybe computationally worse plan: for all nodes, find shortest path to side, take worst,
+	//actually not that, bad, from the moment you have shorter path, you can stop
 
 	return 0 // TODO
 }
