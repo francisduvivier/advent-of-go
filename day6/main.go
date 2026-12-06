@@ -152,10 +152,12 @@ func solvePart2(lines []string, coordMappings map[string]string, targetId string
 }
 
 func mapCoordinates(id string, rowMap map[string]int, colMap map[string]int, mappings map[string]string) string {
-	row := 0
-	col := 0
+	oRow := rowMap[id]
+	tRow := mapCoord(oRow, getRowMappings(mappings))
+	oCol := colMap[id]
+	tCol := mapCoord(oCol, getColMappings(mappings))
 	// TODO
-	return strconv.Itoa(row) + "," + strconv.Itoa(col)
+	return strconv.Itoa(tRow) + "," + strconv.Itoa(tCol)
 }
 
 func fillSideCostMap(lowestCostToSideMap map[string]int, connMap map[string][]string, sideSeedId string) {
