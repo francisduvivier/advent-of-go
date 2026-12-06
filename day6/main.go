@@ -50,6 +50,7 @@ func fillCostMap(lowestCostToSideMap map[int]int, connMap map[int][]int) {
 
 	for len(newQueue) > 0 {
 		queue := newQueue
+		newQueue := make([]int, 0)
 		for _, nodeId := range queue {
 			//addBetterConnections(newQueue, nodeId, lowestCostToSideMap, connMap)
 			nodeCost := lowestCostToSideMap[nodeId]
