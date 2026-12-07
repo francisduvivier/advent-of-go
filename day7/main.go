@@ -98,11 +98,11 @@ func (cmd Command) Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol
 	switch cmd.typ {
 	case PLACE:
 		valueMap[cmd.target] = cmd.value
-		return true
+		break
 	case MOVE:
 		dep := valueMap[cmd.dependencies[0]]
 		valueMap[cmd.target] = RowCol{dep.row + cmd.value.row, dep.col + cmd.value.col}
-		return true
+		break
 	case MID:
 		dep0 := cmd.dependencies[0]
 		dep0Val, dep0Met := valueMap[dep0]
@@ -119,6 +119,7 @@ func (cmd Command) Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol
 				valueMap[cmd.target] = RowCol{dep0Val.row + (dep1Val.row-dep0Val.row)/2, dep0Val.col + (dep1Val.col-dep0Val.col)/2}
 			}
 		}
+		break
 	case EXTEND:
 		dep0 := cmd.dependencies[0]
 		dep0Val, dep0Met := valueMap[dep0]
@@ -260,7 +261,7 @@ func addDiffs(cmd Command, eqDiffMap map[string][]EqualDiff, swapped bool) {
 		outer2 = cmd.dependencies[0]
 	}
 	addToListInEqMap(eqDiffMap, midVal+"-"+outer1, EqualDiff{outer2 + "-" + midVal, 1, 1})
-	addToListInEqMap(eqDiffMap, midVal+"-"+outer2, EqualDiff{outer1 + "-" + midVal, 1, 1})
+	addToListInEqMap(eqDiffMap, outer2+"-"+midVal, EqualDiff{midVal + "-" + outer1, 1, 1})
 	addToListInEqMap(eqDiffMap, outer2+"-"+outer1, EqualDiff{midVal + "-" + outer1, 2, 1})
 	addToListInEqMap(eqDiffMap, midVal+"-"+outer1, EqualDiff{outer2 + "-" + outer1, 1, 2})
 	addToListInEqMap(eqDiffMap, outer2+"-"+outer1, EqualDiff{outer2 + "-" + midVal, 2, 1})
