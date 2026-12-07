@@ -13,19 +13,19 @@ func main() {
 	lines := ReadLines(DAY, "input.txt")
 	fmt.Printf("input has %dx%d size \n", len(lines), len(lines[0]))
 
-	testPart1(ReadLines(DAY, "sample.txt"), "12,22")
+	testPart1(ReadLines(DAY, "sample.txt"), "10185,13797")
 
 	part1Solution := solvePart1(lines)
-	fmt.Printf("Part 2: solution is %s\n", part1Solution)
+	fmt.Printf("Part 1: solution is %s\n", part1Solution)
 
 }
 
 func testPart1(sampleLines []string, expected string) {
 	solution := solvePart1(sampleLines)
 	if solution != expected {
-		panic(fmt.Sprintf("Part 2 expected %s but got %s", expected, solution))
+		panic(fmt.Sprintf("Part 1 expected %s but got %s", expected, solution))
 	}
-	fmt.Printf("Part 2 Sample passed! solution is %s\n", solution)
+	fmt.Printf("Part 1 Sample passed! solution is %s\n", solution)
 }
 
 type Commmander interface {
@@ -61,6 +61,7 @@ func (cmd Command) Apply(valueMap map[string]RowCol) {
 	switch cmd.typ {
 	case PLACE:
 		valueMap[cmd.target] = cmd.value
+		return
 	case MID:
 		dep1 := valueMap[cmd.dependencies[0]]
 		dep2 := valueMap[cmd.dependencies[1]]
@@ -69,6 +70,7 @@ func (cmd Command) Apply(valueMap map[string]RowCol) {
 	case MOVE:
 		dep := valueMap[cmd.dependencies[0]]
 		valueMap[cmd.target] = RowCol{dep.row + cmd.value.row, dep.col + cmd.value.col}
+		return
 	}
 }
 
@@ -132,6 +134,7 @@ func parseLine(line string) Command {
 	if placePattern.MatchString(line) {
 		result := placePattern.FindStringSubmatch(line)
 		return Command{
+			typ:    PLACE,
 			target: result[1],
 			value:  RowCol{ToInt(result[2]), ToInt(result[3])},
 		}
@@ -140,6 +143,7 @@ func parseLine(line string) Command {
 	if movePattern.MatchString(line) {
 		result := movePattern.FindStringSubmatch(line)
 		return Command{
+			typ:          MOVE,
 			target:       result[1],
 			value:        RowCol{ToInt(result[2]), ToInt(result[3])},
 			dependencies: []string{result[4]},
@@ -149,6 +153,7 @@ func parseLine(line string) Command {
 	if midPattern.MatchString(line) {
 		result := midPattern.FindStringSubmatch(line)
 		return Command{
+			typ:          MID,
 			target:       result[1],
 			dependencies: []string{result[2], result[3]},
 		}
