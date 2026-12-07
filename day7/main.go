@@ -4,6 +4,7 @@ import (
 	. "advent-of-go"
 	"fmt"
 	"regexp"
+	"slices"
 )
 
 const DAY = "day7"
@@ -31,8 +32,8 @@ func testPart1(sampleLines []string, expected string) {
 }
 
 type Commmander interface {
-	CanRun(valueMap map[string]RowCol, offsetMap map[string]RowCol) bool
-	Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol) bool
+	CanRun(valueMap map[string]RowCol, offsetMap map[string]RowCol, eqMap map[string][]string) bool
+	Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol, eqMap map[string][]string) bool
 }
 
 func (cmd Command) CanRun(valueMap map[string]RowCol, offsetMap map[string]RowCol) bool {
@@ -43,18 +44,18 @@ func (cmd Command) CanRun(valueMap map[string]RowCol, offsetMap map[string]RowCo
 			dependenciesMet++
 		}
 	}
-	if (cmd.typ == MOVE || cmd.typ == EXTEND) && dependenciesMet == 1 {
+	if (cmd.typ == MID || cmd.typ == EXTEND) && dependenciesMet == 1 {
 		dep0 := cmd.dependencies[0]
 		_, dep0Met := valueMap[dep0]
 		if !dep0Met {
-			diffDependency := cmd.target + "->" + dep0 // only this diff needs to be checked, others automatically will be resolved anyways
+			diffDependency := cmd.target + "-" + dep0 // only this diff needs to be checked, others automatically will be resolved anyways
 			_, diffFound := offsetMap[diffDependency]
 			if diffFound {
 				dependenciesMet++
 			}
 		} else {
 			dep1 := cmd.dependencies[1]
-			diffDependency := cmd.target + "->" + dep1 // only this diff needs to be checked, others automatically will be resolved anyways
+			diffDependency := cmd.target + "-" + dep1 // only this diff needs to be checked, others automatically will be resolved anyways
 			_, diffFound := offsetMap[diffDependency]
 			if diffFound {
 				dependenciesMet++
@@ -93,18 +94,37 @@ func (cmd Command) Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol
 		} else {
 			if !dep1Met {
 				targetMinD1 := offsetMap[cmd.target+"-"+dep1]
-				valueMap[cmd.target] = RowCol{dep1Val.row - targetMinD1.row, dep1Val.col - targetMinD1.col}
+				valueMap[cmd.target] = RowCol{dep0Val.row - targetMinD1.row, dep0Val.col - targetMinD1.col}
 			} else {
 				valueMap[cmd.target] = RowCol{dep0Val.row + (dep1Val.row-dep0Val.row)/2, dep0Val.col + (dep1Val.col-dep0Val.col)/2}
 			}
 		}
-		return true
 	case EXTEND:
-		dep0Val, dep0Met := valueMap[cmd.dependencies[0]]
-		dep1Val, dep1Met := valueMap[cmd.dependencies[1]]
-		valueMap[cmd.target] = RowCol{dep1Val.row + dep1Val.row - dep0Val.row, dep1Val.col + dep1Val.col - dep0Val.col}
-		return true
+		dep0 := cmd.dependencies[0]
+		dep0Val, dep0Met := valueMap[dep0]
+		dep1 := cmd.dependencies[1]
+		dep1Val, dep1Met := valueMap[dep1]
+		if !dep0Met {
+			// TODO
+			//targetMinD0 := offsetMap[cmd.target+"-"+dep0]
+			//valueMap[cmd.target] = RowCol{dep1Val.row - targetMinD0.row, dep1Val.col - targetMinD0.col}
+			return false
+		} else {
+			if !dep1Met {
+				// TODO
+				//targetMinD1 := offsetMap[cmd.target+"-"+dep1]
+				//valueMap[cmd.target] = RowCol{dep0Val.row - targetMinD1.row, dep0Val.col - targetMinD1.col}
+				return false
+			} else {
+				valueMap[cmd.target] = RowCol{dep1Val.row + dep1Val.row - dep0Val.row, dep1Val.col + dep1Val.col - dep0Val.col}
+			}
+		}
 	}
+	_, added := valueMap[cmd.target]
+	if !added {
+		panic("should not happen")
+	}
+	return true
 }
 
 type CommandType = int
@@ -125,9 +145,28 @@ type Command struct {
 
 func solvePart1(lines []string, searchKey string) string {
 	commands := parseInput(lines)
+
+	eqMap := resolveEquals(commands)
+
+	for master, equalKeys := range eqMap {
+		if len(equalKeys) > 0 {
+			for _, otherKey := range equalKeys {
+				for _, cmd := range commands {
+					replaceInCommand(cmd, otherKey, master)
+				}
+			}
+		}
+	}
+
 	newQueue := commands
 	solMap := make(map[string]RowCol)
 	offsetMap := make(map[string]RowCol)
+	for _, cmd := range commands {
+		if cmd.typ == MOVE {
+			offsetMap[cmd.target+"-"+cmd.dependencies[0]] = cmd.value
+			offsetMap[cmd.dependencies[0]+"-"+cmd.target] = RowCol{-cmd.value.row, -cmd.value.col}
+		}
+	}
 	_, shovelFound := solMap[searchKey]
 	loops := 0
 	fmt.Printf("start looping for %d commands\n", len(commands))
@@ -142,9 +181,7 @@ func solvePart1(lines []string, searchKey string) string {
 		queue := newQueue
 		newQueue = make([]Command, 0)
 		for _, cmd := range queue {
-			if cmd.CanRun(solMap, offsetMap) {
-				cmd.Apply(solMap, offsetMap)
-			} else {
+			if !cmd.Apply(solMap, offsetMap) {
 				newQueue = append(newQueue, cmd)
 			}
 		}
@@ -152,6 +189,60 @@ func solvePart1(lines []string, searchKey string) string {
 	}
 	shovelCoords := solMap[searchKey]
 	return present(shovelCoords)
+}
+
+func resolveEquals(commands []Command) map[string][]string {
+	betweenMap := make(map[string][]string)
+	for _, cmd := range commands {
+		if cmd.typ == MID {
+			addToListInMap(betweenMap, cmd.dependencies[1]+"-"+cmd.dependencies[0], cmd.target)
+			addToListInMap(betweenMap, cmd.dependencies[0]+"-"+cmd.dependencies[1], cmd.target)
+		}
+	}
+	eqMap := make(map[string][]string)
+	eqMap["X"] = make([]string, 0)
+	for _, equalKeys := range betweenMap {
+		for _, someKey := range equalKeys {
+			for _, otherKey := range equalKeys {
+				if otherKey != someKey {
+					_, otherInMap := eqMap[otherKey]
+					if !otherInMap {
+						addToListInMap(eqMap, someKey, otherKey)
+					} else {
+						addToListInMap(eqMap, otherKey, someKey)
+						_, someInMap := eqMap[someKey]
+						if someInMap {
+							for _, someEqKey := range eqMap[someKey] {
+								addToListInMap(eqMap, otherKey, someEqKey)
+							}
+							delete(eqMap, someKey)
+						}
+					}
+				}
+			}
+		}
+	}
+	return eqMap
+}
+
+func replaceInCommand(cmd Command, oldKey string, newKey string) {
+	if cmd.target == oldKey {
+		cmd.target = newKey
+	}
+	depIndex := slices.Index(cmd.dependencies, oldKey)
+	if depIndex != -1 {
+		cmd.dependencies[depIndex] = newKey
+	}
+}
+
+func addToListInMap(someMap map[string][]string, mapKey string, valueToAdd string) {
+	_, listExists := someMap[mapKey]
+	if !listExists {
+		someMap[mapKey] = make([]string, 0)
+	}
+	if slices.Index(someMap[mapKey], valueToAdd) == -1 {
+		someMap[mapKey] = append(someMap[mapKey], valueToAdd)
+	}
 }
 
 func present(shovelCoords RowCol) string {
