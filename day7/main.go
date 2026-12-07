@@ -3,6 +3,7 @@ package main
 import (
 	. "advent-of-go"
 	"fmt"
+	"regexp"
 )
 
 const DAY = "day7"
@@ -27,7 +28,130 @@ func testPart1(sampleLines []string, expected string) {
 	fmt.Printf("Part 2 Sample passed! solution is %s\n", solution)
 }
 
+type Commmander interface {
+	CanRun(valueMap map[string]int) bool
+	Apply(valueMap map[string]int)
+}
+
+func (cmd Command) CanRun(valueMap map[string]RowCol) bool {
+	dependenciesMet := true
+	for _, dep := range cmd.dependencies {
+		_, depMet := valueMap[dep]
+		if !depMet {
+			dependenciesMet = false
+		}
+	}
+	return dependenciesMet
+}
+
+type CoordType = int
+
+const (
+	ROW CoordType = iota
+	COL
+)
+
+type RowCol struct {
+	row int
+	col int
+}
+
+func (cmd Command) Apply(valueMap map[string]RowCol) {
+
+	switch cmd.typ {
+	case PLACE:
+		valueMap[cmd.target] = cmd.value
+	case MID:
+		dep1 := valueMap[cmd.dependencies[0]]
+		dep2 := valueMap[cmd.dependencies[1]]
+		valueMap[cmd.target] = RowCol{dep1.row + (dep2.row-dep1.row)/2, dep1.col + (dep2.col-dep1.col)/2}
+		return
+	case MOVE:
+		dep := valueMap[cmd.dependencies[0]]
+		valueMap[cmd.target] = RowCol{dep.row + cmd.value.row, dep.col + cmd.value.col}
+	}
+}
+
+type CommandType = int
+
+const (
+	MID CommandType = iota
+	MOVE
+	PLACE
+)
+
+type Command struct {
+	typ          CommandType
+	target       string
+	value        RowCol
+	dependencies []string
+}
+
 func solvePart1(lines []string) string {
-	opMap := parseInput(lines)
-	// TODO
+	commands := parseInput(lines)
+	newQueue := commands
+	solMap := make(map[string]RowCol)
+	_, shovelFound := solMap["SHOVEL"]
+
+	for len(newQueue) > 0 && !shovelFound {
+		queue := newQueue
+		for _, cmd := range queue {
+			if cmd.CanRun(solMap) {
+				cmd.Apply(solMap)
+			} else {
+				newQueue = append(newQueue, cmd)
+			}
+		}
+		_, shovelFound = solMap["SHOVEL"]
+	}
+	shovelCoords := solMap["SHOVEL"]
+	return present(shovelCoords)
+}
+
+func present(shovelCoords RowCol) string {
+	return ToStr(shovelCoords.row) + "," + ToStr(shovelCoords.col)
+}
+
+func parseInput(lines []string) []Command {
+	cmds := make([]Command, 0)
+	for _, line := range lines {
+		cmd := parseLine(line)
+		cmds = append(cmds, cmd)
+	}
+	return cmds
+}
+
+func parseLine(line string) Command {
+	//A is at 10606,13707
+	//B is +17,-161 from A
+	//C is -91,+60 from D
+	//E is at 10379,13888
+	//G is +0,-0 from H
+	//SHOVEL is between F and C
+	placePattern := regexp.MustCompile(`(\w+) is at (\d+),(\d+)`)
+	if placePattern.MatchString(line) {
+		result := placePattern.FindStringSubmatch(line)
+		return Command{
+			target: result[0],
+			value:  RowCol{ToInt(result[1]), ToInt(result[2])},
+		}
+	}
+	movePattern := regexp.MustCompile(`(\w+) is ([+-]\d+),([+-]\d+) from (\w+)`)
+	if movePattern.MatchString(line) {
+		result := movePattern.FindStringSubmatch(line)
+		return Command{
+			target:       result[0],
+			value:        RowCol{ToInt(result[1]), ToInt(result[2])},
+			dependencies: []string{result[3]},
+		}
+	}
+	midPattern := regexp.MustCompile(`(\w+) is between (\w+) and (\w+)`)
+	if midPattern.MatchString(line) {
+		result := midPattern.FindStringSubmatch(line)
+		return Command{
+			target:       result[0],
+			dependencies: []string{result[1], result[2]},
+		}
+	}
+	panic(fmt.Sprintf("could not parse line %s", line))
 }

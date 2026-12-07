@@ -32,8 +32,12 @@ func Check(err error) {
 	}
 }
 
-func ToInt(base8String string) int {
-	octalized, err := strconv.Atoi(base8String)
+func ToInt(numberString string) int {
+	number, err := strconv.Atoi(numberString)
 	Check(err)
-	return octalized
+	return number
+}
+
+func ToStr(number int) string {
+	return strconv.Itoa(number)
 }
