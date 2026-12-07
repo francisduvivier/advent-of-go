@@ -31,11 +31,11 @@ func testPart1(sampleLines []string, expected string) {
 }
 
 type Commmander interface {
-	CanRun(valueMap map[string]int) bool
-	Apply(valueMap map[string]int)
+	CanRun(valueMap map[string]RowCol, offsetMap map[string]RowCol) bool
+	Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol) bool
 }
 
-func (cmd Command) CanRun(valueMap map[string]RowCol) bool {
+func (cmd Command) CanRun(valueMap map[string]RowCol, offsetMap map[string]RowCol) bool {
 	dependenciesMet := true
 	for _, dep := range cmd.dependencies {
 		_, depMet := valueMap[dep]
@@ -43,23 +43,25 @@ func (cmd Command) CanRun(valueMap map[string]RowCol) bool {
 			dependenciesMet = false
 		}
 	}
+	if cmd.diffDependency != "" {
+		_, diffFound := offsetMap[cmd.diffDependency]
+		if !diffFound {
+			dependenciesMet = false
+		}
+
+	}
 	return dependenciesMet
 }
-
-type CoordType = int
-
-const (
-	ROW CoordType = iota
-	COL
-)
 
 type RowCol struct {
 	row int
 	col int
 }
 
-func (cmd Command) Apply(valueMap map[string]RowCol) {
-
+func (cmd Command) Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol) bool {
+	if !cmd.CanRun(valueMap, offsetMap) {
+		return false
+	}
 	switch cmd.typ {
 	case PLACE:
 		valueMap[cmd.target] = cmd.value
@@ -90,16 +92,18 @@ const (
 )
 
 type Command struct {
-	typ          CommandType
-	target       string
-	value        RowCol
-	dependencies []string
+	typ            CommandType
+	target         string
+	value          RowCol
+	dependencies   []string
+	diffDependency string
 }
 
 func solvePart1(lines []string, searchKey string) string {
 	commands := parseInput(lines)
 	newQueue := commands
 	solMap := make(map[string]RowCol)
+	offsetMap := make(map[string]RowCol)
 	_, shovelFound := solMap[searchKey]
 	loops := 0
 	fmt.Printf("start looping for %d commands\n", len(commands))
@@ -114,8 +118,8 @@ func solvePart1(lines []string, searchKey string) string {
 		queue := newQueue
 		newQueue = make([]Command, 0)
 		for _, cmd := range queue {
-			if cmd.CanRun(solMap) {
-				cmd.Apply(solMap)
+			if cmd.CanRun(solMap, offsetMap) {
+				cmd.Apply(solMap, offsetMap)
 			} else {
 				newQueue = append(newQueue, cmd)
 			}
