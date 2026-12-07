@@ -36,21 +36,33 @@ type Commmander interface {
 }
 
 func (cmd Command) CanRun(valueMap map[string]RowCol, offsetMap map[string]RowCol) bool {
-	dependenciesMet := true
+	dependenciesMet := 0
 	for _, dep := range cmd.dependencies {
 		_, depMet := valueMap[dep]
-		if !depMet {
-			dependenciesMet = false
+		if depMet {
+			dependenciesMet++
 		}
 	}
-	if cmd.diffDependency != "" {
-		_, diffFound := offsetMap[cmd.diffDependency]
-		if !diffFound {
-			dependenciesMet = false
+	if (cmd.typ == MOVE || cmd.typ == EXTEND) && dependenciesMet == 1 {
+		dep0 := cmd.dependencies[0]
+		_, dep0Met := valueMap[dep0]
+		if !dep0Met {
+			diffDependency := cmd.target + "->" + dep0 // only this diff needs to be checked, others automatically will be resolved anyways
+			_, diffFound := offsetMap[diffDependency]
+			if diffFound {
+				dependenciesMet++
+			}
+		} else {
+			dep1 := cmd.dependencies[1]
+			diffDependency := cmd.target + "->" + dep1 // only this diff needs to be checked, others automatically will be resolved anyways
+			_, diffFound := offsetMap[diffDependency]
+			if diffFound {
+				dependenciesMet++
+			}
 		}
+	}
 
-	}
-	return dependenciesMet
+	return dependenciesMet >= len(cmd.dependencies)
 }
 
 type RowCol struct {
@@ -65,38 +77,50 @@ func (cmd Command) Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol
 	switch cmd.typ {
 	case PLACE:
 		valueMap[cmd.target] = cmd.value
-		return
-	case MID:
-		dep0 := valueMap[cmd.dependencies[0]]
-		dep1 := valueMap[cmd.dependencies[1]]
-		valueMap[cmd.target] = RowCol{dep0.row + (dep1.row-dep0.row)/2, dep0.col + (dep1.col-dep0.col)/2}
-		return
+		return true
 	case MOVE:
 		dep := valueMap[cmd.dependencies[0]]
 		valueMap[cmd.target] = RowCol{dep.row + cmd.value.row, dep.col + cmd.value.col}
-		return
+		return true
+	case MID:
+		dep0 := cmd.dependencies[0]
+		dep0Val, dep0Met := valueMap[dep0]
+		dep1 := cmd.dependencies[1]
+		dep1Val, dep1Met := valueMap[dep1]
+		if !dep0Met {
+			targetMinD0 := offsetMap[cmd.target+"-"+dep0]
+			valueMap[cmd.target] = RowCol{dep1Val.row - targetMinD0.row, dep1Val.col - targetMinD0.col}
+		} else {
+			if !dep1Met {
+				targetMinD1 := offsetMap[cmd.target+"-"+dep1]
+				valueMap[cmd.target] = RowCol{dep1Val.row - targetMinD1.row, dep1Val.col - targetMinD1.col}
+			} else {
+				valueMap[cmd.target] = RowCol{dep0Val.row + (dep1Val.row-dep0Val.row)/2, dep0Val.col + (dep1Val.col-dep0Val.col)/2}
+			}
+		}
+		return true
 	case EXTEND:
-		dep0 := valueMap[cmd.dependencies[0]]
-		dep1 := valueMap[cmd.dependencies[1]]
-		valueMap[cmd.target] = RowCol{dep1.row + dep1.row - dep0.row, dep1.col + dep1.col - dep0.col}
+		dep0Val, dep0Met := valueMap[cmd.dependencies[0]]
+		dep1Val, dep1Met := valueMap[cmd.dependencies[1]]
+		valueMap[cmd.target] = RowCol{dep1Val.row + dep1Val.row - dep0Val.row, dep1Val.col + dep1Val.col - dep0Val.col}
+		return true
 	}
 }
 
 type CommandType = int
 
 const (
-	MID    CommandType = iota
-	EXTEND CommandType = iota
+	MID CommandType = iota
+	EXTEND
 	MOVE
 	PLACE
 )
 
 type Command struct {
-	typ            CommandType
-	target         string
-	value          RowCol
-	dependencies   []string
-	diffDependency string
+	typ          CommandType
+	target       string
+	value        RowCol
+	dependencies []string
 }
 
 func solvePart1(lines []string, searchKey string) string {
