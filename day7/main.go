@@ -15,13 +15,15 @@ func main() {
 
 	testPart1(ReadLines(DAY, "sample.txt"), "10185,13797")
 
-	part1Solution := solvePart1(lines)
-	fmt.Printf("Part 1: solution is %s\n", part1Solution)
+	part1Solution := solvePart1(lines, "SHOVEL")
 
+	fmt.Printf("Part 1: solution is %s\n", part1Solution)
+	part2Solution := solvePart1(lines, "X")
+	fmt.Printf("Part 2: solution is %s\n", part2Solution)
 }
 
 func testPart1(sampleLines []string, expected string) {
-	solution := solvePart1(sampleLines)
+	solution := solvePart1(sampleLines, "SHOVEL")
 	if solution != expected {
 		panic(fmt.Sprintf("Part 1 expected %s but got %s", expected, solution))
 	}
@@ -63,21 +65,26 @@ func (cmd Command) Apply(valueMap map[string]RowCol) {
 		valueMap[cmd.target] = cmd.value
 		return
 	case MID:
-		dep1 := valueMap[cmd.dependencies[0]]
-		dep2 := valueMap[cmd.dependencies[1]]
-		valueMap[cmd.target] = RowCol{dep1.row + (dep2.row-dep1.row)/2, dep1.col + (dep2.col-dep1.col)/2}
+		dep0 := valueMap[cmd.dependencies[0]]
+		dep1 := valueMap[cmd.dependencies[1]]
+		valueMap[cmd.target] = RowCol{dep0.row + (dep1.row-dep0.row)/2, dep0.col + (dep1.col-dep0.col)/2}
 		return
 	case MOVE:
 		dep := valueMap[cmd.dependencies[0]]
 		valueMap[cmd.target] = RowCol{dep.row + cmd.value.row, dep.col + cmd.value.col}
 		return
+	case EXTEND:
+		dep0 := valueMap[cmd.dependencies[0]]
+		dep1 := valueMap[cmd.dependencies[1]]
+		valueMap[cmd.target] = RowCol{dep1.row + dep1.row - dep0.row, dep1.col + dep1.col - dep0.col}
 	}
 }
 
 type CommandType = int
 
 const (
-	MID CommandType = iota
+	MID    CommandType = iota
+	EXTEND CommandType = iota
 	MOVE
 	PLACE
 )
@@ -89,14 +96,23 @@ type Command struct {
 	dependencies []string
 }
 
-func solvePart1(lines []string) string {
+func solvePart1(lines []string, searchKey string) string {
 	commands := parseInput(lines)
 	newQueue := commands
 	solMap := make(map[string]RowCol)
-	_, shovelFound := solMap["SHOVEL"]
-
+	_, shovelFound := solMap[searchKey]
+	loops := 0
+	fmt.Printf("start looping for %d commands\n", len(commands))
 	for len(newQueue) > 0 && !shovelFound {
+		loops++
+		if loops%10 == 0 {
+			fmt.Printf("loop %d/%d\n queue(%d)", loops, len(commands), len(newQueue))
+		}
+		if loops > len(commands) {
+			panic("amount of loops higher than amount of commands")
+		}
 		queue := newQueue
+		newQueue = make([]Command, 0)
 		for _, cmd := range queue {
 			if cmd.CanRun(solMap) {
 				cmd.Apply(solMap)
@@ -104,9 +120,9 @@ func solvePart1(lines []string) string {
 				newQueue = append(newQueue, cmd)
 			}
 		}
-		_, shovelFound = solMap["SHOVEL"]
+		_, shovelFound = solMap[searchKey]
 	}
-	shovelCoords := solMap["SHOVEL"]
+	shovelCoords := solMap[searchKey]
 	return present(shovelCoords)
 }
 
@@ -119,6 +135,29 @@ func parseInput(lines []string) []Command {
 	for _, line := range lines {
 		cmd := parseLine(line)
 		cmds = append(cmds, cmd)
+		if cmd.typ == MOVE {
+			inverse := Command{
+				typ:          MOVE,
+				value:        RowCol{-cmd.value.row, -cmd.value.col},
+				dependencies: []string{cmd.target}, target: cmd.dependencies[0],
+			}
+			cmds = append(cmds, inverse)
+		}
+		if cmd.typ == MID {
+			inverse1 := Command{
+				typ:          EXTEND,
+				target:       cmd.dependencies[1],
+				dependencies: []string{cmd.dependencies[0], cmd.target},
+			}
+			cmds = append(cmds, inverse1)
+
+			inverse2 := Command{
+				typ:          EXTEND,
+				target:       cmd.dependencies[0],
+				dependencies: []string{cmd.dependencies[1], cmd.target},
+			}
+			cmds = append(cmds, inverse2)
+		}
 	}
 	return cmds
 }
