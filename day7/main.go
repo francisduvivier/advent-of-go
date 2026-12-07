@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 )
 
 const DAY = "day7"
@@ -36,7 +37,7 @@ type Commmander interface {
 	Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol, eqMap map[string][]string) bool
 }
 
-func (cmd Command) CanRun(valueMap map[string]RowCol, offsetMap map[string]RowCol) bool {
+func (cmd Command) CanRun(valueMap map[string]RowCol, offsetMap map[string]RowCol, eqDiffMap map[string][]EqualDiff) bool {
 	dependenciesMet := 0
 	for _, dep := range cmd.dependencies {
 		_, depMet := valueMap[dep]
@@ -49,8 +50,9 @@ func (cmd Command) CanRun(valueMap map[string]RowCol, offsetMap map[string]RowCo
 		_, dep0Met := valueMap[dep0]
 		if !dep0Met {
 			diffDependency := cmd.target + "-" + dep0 // only this diff needs to be checked, others automatically will be resolved anyways
-			_, diffFound := offsetMap[diffDependency]
-			if diffFound {
+			_, eqDiffFound := findDiff(eqDiffMap, offsetMap, diffDependency)
+
+			if eqDiffFound {
 				dependenciesMet++
 			}
 		} else {
@@ -66,13 +68,31 @@ func (cmd Command) CanRun(valueMap map[string]RowCol, offsetMap map[string]RowCo
 	return dependenciesMet >= len(cmd.dependencies)
 }
 
+func findDiff(eqDiffMap map[string][]EqualDiff, offsetMap map[string]RowCol, diffDependency string) (RowCol, bool) {
+	diff, diffFound := offsetMap[diffDependency]
+	if diffFound {
+		return diff, true
+	}
+	for _, eqDiff := range eqDiffMap[diffDependency] {
+		value, eqDiffFound := offsetMap[eqDiff.key]
+		if eqDiffFound {
+			return applyEqualDiff(value, eqDiff), true
+		}
+	}
+	return RowCol{}, false
+}
+
+func applyEqualDiff(value RowCol, eqDiff EqualDiff) RowCol {
+	return RowCol{(value.row * eqDiff.multiplier) / eqDiff.divider, (value.col * eqDiff.multiplier) / eqDiff.divider}
+}
+
 type RowCol struct {
 	row int
 	col int
 }
 
-func (cmd Command) Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol) bool {
-	if !cmd.CanRun(valueMap, offsetMap) {
+func (cmd Command) Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol, eqDiffMap map[string][]EqualDiff) bool {
+	if !cmd.CanRun(valueMap, offsetMap, eqDiffMap) {
 		return false
 	}
 	switch cmd.typ {
@@ -89,11 +109,11 @@ func (cmd Command) Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol
 		dep1 := cmd.dependencies[1]
 		dep1Val, dep1Met := valueMap[dep1]
 		if !dep0Met {
-			targetMinD0 := offsetMap[cmd.target+"-"+dep0]
+			targetMinD0, _ := findDiff(eqDiffMap, offsetMap, cmd.target+"-"+dep0)
 			valueMap[cmd.target] = RowCol{dep1Val.row - targetMinD0.row, dep1Val.col - targetMinD0.col}
 		} else {
 			if !dep1Met {
-				targetMinD1 := offsetMap[cmd.target+"-"+dep1]
+				targetMinD1, _ := findDiff(eqDiffMap, offsetMap, cmd.target+"-"+dep1)
 				valueMap[cmd.target] = RowCol{dep0Val.row - targetMinD1.row, dep0Val.col - targetMinD1.col}
 			} else {
 				valueMap[cmd.target] = RowCol{dep0Val.row + (dep1Val.row-dep0Val.row)/2, dep0Val.col + (dep1Val.col-dep0Val.col)/2}
@@ -106,15 +126,15 @@ func (cmd Command) Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol
 		dep1Val, dep1Met := valueMap[dep1]
 		if !dep0Met {
 			// TODO
-			//targetMinD0 := offsetMap[cmd.target+"-"+dep0]
-			//valueMap[cmd.target] = RowCol{dep1Val.row - targetMinD0.row, dep1Val.col - targetMinD0.col}
-			return false
+			targetMinD0 := offsetMap[cmd.target+"-"+dep0]
+			valueMap[cmd.target] = RowCol{dep1Val.row - targetMinD0.row, dep1Val.col - targetMinD0.col}
+			//return false
 		} else {
 			if !dep1Met {
 				// TODO
-				//targetMinD1 := offsetMap[cmd.target+"-"+dep1]
-				//valueMap[cmd.target] = RowCol{dep0Val.row - targetMinD1.row, dep0Val.col - targetMinD1.col}
-				return false
+				targetMinD1 := offsetMap[cmd.target+"-"+dep1]
+				valueMap[cmd.target] = RowCol{dep0Val.row - targetMinD1.row, dep0Val.col - targetMinD1.col}
+				//return false
 			} else {
 				valueMap[cmd.target] = RowCol{dep1Val.row + dep1Val.row - dep0Val.row, dep1Val.col + dep1Val.col - dep0Val.col}
 			}
@@ -124,7 +144,25 @@ func (cmd Command) Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol
 	if !added {
 		panic("should not happen")
 	}
+	for eqDiffKey, _ := range eqDiffMap {
+		eqDiffParts := strings.Split(eqDiffKey, "-")
+		if eqDiffParts[0] == cmd.target && hasKey(valueMap, eqDiffParts[1]) && !hasKey(offsetMap, eqDiffKey) {
+			offsetMap[eqDiffKey] = diffRowCol(valueMap[eqDiffParts[0]], valueMap[eqDiffParts[1]])
+		}
+		if eqDiffParts[1] == cmd.target && hasKey(valueMap, eqDiffParts[0]) && !hasKey(offsetMap, eqDiffKey) {
+			offsetMap[eqDiffKey] = diffRowCol(valueMap[eqDiffParts[0]], valueMap[eqDiffParts[1]])
+		}
+	}
 	return true
+}
+
+func diffRowCol(rc1 RowCol, rc2 RowCol) RowCol {
+	return RowCol{rc1.row - rc2.row, rc1.col - rc2.col}
+}
+
+func hasKey(valueMap map[string]RowCol, s string) bool {
+	_, hasKey := valueMap[s]
+	return hasKey
 }
 
 type CommandType = int
@@ -147,20 +185,25 @@ func solvePart1(lines []string, searchKey string) string {
 	commands := parseInput(lines)
 
 	eqMap := resolveEquals(commands)
-
-	for master, equalKeys := range eqMap {
-		if len(equalKeys) > 0 {
-			for _, otherKey := range equalKeys {
-				for _, cmd := range commands {
-					replaceInCommand(cmd, otherKey, master)
+	for len(eqMap) > 1 || len(eqMap["X"]) > 0 {
+		for master, equalKeys := range eqMap {
+			if len(equalKeys) > 0 {
+				for _, otherKey := range equalKeys {
+					for i, cmd := range commands {
+						if replaceInCommand(&cmd, otherKey, master) {
+							fmt.Printf("replaced %s with %s in type %d in command[%d]\n", otherKey, master, cmd.typ, i)
+						}
+						commands[i] = cmd
+					}
 				}
 			}
 		}
+		eqMap = resolveEquals(commands)
 	}
-
 	newQueue := commands
 	solMap := make(map[string]RowCol)
 	offsetMap := make(map[string]RowCol)
+	eqDiffMap := makeEQDiffMap(commands)
 	for _, cmd := range commands {
 		if cmd.typ == MOVE {
 			offsetMap[cmd.target+"-"+cmd.dependencies[0]] = cmd.value
@@ -181,7 +224,7 @@ func solvePart1(lines []string, searchKey string) string {
 		queue := newQueue
 		newQueue = make([]Command, 0)
 		for _, cmd := range queue {
-			if !cmd.Apply(solMap, offsetMap) {
+			if !cmd.Apply(solMap, offsetMap, eqDiffMap) {
 				newQueue = append(newQueue, cmd)
 			}
 		}
@@ -191,31 +234,85 @@ func solvePart1(lines []string, searchKey string) string {
 	return present(shovelCoords)
 }
 
-func resolveEquals(commands []Command) map[string][]string {
-	betweenMap := make(map[string][]string)
+type EqualDiff struct {
+	key        string
+	multiplier int
+	divider    int
+}
+
+func makeEQDiffMap(commands []Command) map[string][]EqualDiff {
+	eqDiffMap := make(map[string][]EqualDiff)
 	for _, cmd := range commands {
 		if cmd.typ == MID {
-			addToListInMap(betweenMap, cmd.dependencies[1]+"-"+cmd.dependencies[0], cmd.target)
-			addToListInMap(betweenMap, cmd.dependencies[0]+"-"+cmd.dependencies[1], cmd.target)
+			addDiffs(cmd, eqDiffMap, false)
+			addDiffs(cmd, eqDiffMap, true)
+		}
+	}
+	return eqDiffMap
+}
+
+func addDiffs(cmd Command, eqDiffMap map[string][]EqualDiff, swapped bool) {
+	midVal := cmd.target
+	outer1 := cmd.dependencies[0]
+	outer2 := cmd.dependencies[1]
+	if swapped {
+		outer1 = cmd.dependencies[1]
+		outer2 = cmd.dependencies[0]
+	}
+	addToListInEqMap(eqDiffMap, midVal+"-"+outer1, EqualDiff{outer2 + "-" + midVal, 1, 1})
+	addToListInEqMap(eqDiffMap, midVal+"-"+outer2, EqualDiff{outer1 + "-" + midVal, 1, 1})
+	addToListInEqMap(eqDiffMap, outer2+"-"+outer1, EqualDiff{midVal + "-" + outer1, 2, 1})
+	addToListInEqMap(eqDiffMap, midVal+"-"+outer1, EqualDiff{outer2 + "-" + outer1, 1, 2})
+	addToListInEqMap(eqDiffMap, outer2+"-"+outer1, EqualDiff{outer2 + "-" + midVal, 2, 1})
+	addToListInEqMap(eqDiffMap, outer2+"-"+midVal, EqualDiff{outer2 + "-" + outer1, 1, 2})
+	for _, other := range eqDiffMap[midVal+"-"+outer2] {
+		addToListInEqMap(eqDiffMap, outer1+"-"+midVal, other)
+	}
+	for _, other := range eqDiffMap[midVal+"-"+outer1] {
+		addToListInEqMap(eqDiffMap, outer2+"-"+midVal, other)
+	}
+}
+
+func resolveEquals(commands []Command) map[string][]string {
+	eqMap1 := make(map[string][]string)
+	for _, cmd := range commands {
+		if cmd.typ == MID {
+			addToListInMap(eqMap1, cmd.dependencies[1]+"-"+cmd.dependencies[0], cmd.target)
+			addToListInMap(eqMap1, cmd.dependencies[0]+"-"+cmd.dependencies[1], cmd.target)
+		}
+		if cmd.typ == MOVE {
+			addToListInMap(eqMap1, cmd.dependencies[0]+"-"+ToStr(cmd.value.row)+","+ToStr(cmd.value.col), cmd.target)
 		}
 	}
 	eqMap := make(map[string][]string)
 	eqMap["X"] = make([]string, 0)
-	for _, equalKeys := range betweenMap {
+	mapped := make(map[string]string)
+	for _, equalKeys := range eqMap1 {
 		for _, someKey := range equalKeys {
+			mappedSomeKey, isSomeKeyMapped := mapped[someKey]
+			if isSomeKeyMapped {
+				someKey = mappedSomeKey
+			}
 			for _, otherKey := range equalKeys {
+				mappedOtherKey, isMapped := mapped[otherKey]
+				if isMapped {
+					otherKey = mappedOtherKey
+				}
 				if otherKey != someKey {
 					_, otherInMap := eqMap[otherKey]
 					if !otherInMap {
 						addToListInMap(eqMap, someKey, otherKey)
+						mapped[otherKey] = someKey
 					} else {
 						addToListInMap(eqMap, otherKey, someKey)
+						mapped[someKey] = otherKey
 						_, someInMap := eqMap[someKey]
 						if someInMap {
 							for _, someEqKey := range eqMap[someKey] {
 								addToListInMap(eqMap, otherKey, someEqKey)
 							}
 							delete(eqMap, someKey)
+
 						}
 					}
 				}
@@ -225,20 +322,34 @@ func resolveEquals(commands []Command) map[string][]string {
 	return eqMap
 }
 
-func replaceInCommand(cmd Command, oldKey string, newKey string) {
+func replaceInCommand(cmd *Command, oldKey string, newKey string) bool {
+	replaced := false
 	if cmd.target == oldKey {
 		cmd.target = newKey
+		replaced = true
 	}
 	depIndex := slices.Index(cmd.dependencies, oldKey)
 	if depIndex != -1 {
 		cmd.dependencies[depIndex] = newKey
+		replaced = true
 	}
+	return replaced
 }
 
 func addToListInMap(someMap map[string][]string, mapKey string, valueToAdd string) {
 	_, listExists := someMap[mapKey]
 	if !listExists {
 		someMap[mapKey] = make([]string, 0)
+	}
+	if slices.Index(someMap[mapKey], valueToAdd) == -1 {
+		someMap[mapKey] = append(someMap[mapKey], valueToAdd)
+	}
+}
+
+func addToListInEqMap(someMap map[string][]EqualDiff, mapKey string, valueToAdd EqualDiff) {
+	_, listExists := someMap[mapKey]
+	if !listExists {
+		someMap[mapKey] = make([]EqualDiff, 0)
 	}
 	if slices.Index(someMap[mapKey], valueToAdd) == -1 {
 		someMap[mapKey] = append(someMap[mapKey], valueToAdd)
