@@ -132,25 +132,25 @@ func parseLine(line string) Command {
 	if placePattern.MatchString(line) {
 		result := placePattern.FindStringSubmatch(line)
 		return Command{
-			target: result[0],
-			value:  RowCol{ToInt(result[1]), ToInt(result[2])},
+			target: result[1],
+			value:  RowCol{ToInt(result[2]), ToInt(result[3])},
 		}
 	}
 	movePattern := regexp.MustCompile(`(\w+) is ([+-]\d+),([+-]\d+) from (\w+)`)
 	if movePattern.MatchString(line) {
 		result := movePattern.FindStringSubmatch(line)
 		return Command{
-			target:       result[0],
-			value:        RowCol{ToInt(result[1]), ToInt(result[2])},
-			dependencies: []string{result[3]},
+			target:       result[1],
+			value:        RowCol{ToInt(result[2]), ToInt(result[3])},
+			dependencies: []string{result[4]},
 		}
 	}
 	midPattern := regexp.MustCompile(`(\w+) is between (\w+) and (\w+)`)
 	if midPattern.MatchString(line) {
 		result := midPattern.FindStringSubmatch(line)
 		return Command{
-			target:       result[0],
-			dependencies: []string{result[1], result[2]},
+			target:       result[1],
+			dependencies: []string{result[2], result[3]},
 		}
 	}
 	panic(fmt.Sprintf("could not parse line %s", line))
