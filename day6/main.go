@@ -148,7 +148,7 @@ func solvePart2(lines []string, coordMappings map[string][]int, targetId string)
 	leftSideStart := connMap[topLeftCorner][1]
 	colCoordMap := make(map[string]int)
 	fillSideCostMap(colCoordMap, connMap, leftSideStart)
-	return mapCoordinates(targetId, rowCoordMap, colCoordMap, coordMappings) // TODO TODO
+	return mapCoordinates(targetId, rowCoordMap, colCoordMap, coordMappings)
 }
 
 func mapCoordinates(id string, rowMap map[string]int, colMap map[string]int, mappings map[string][]int) string {
