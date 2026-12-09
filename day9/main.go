@@ -3,14 +3,19 @@ package main
 import (
 	. "advent-of-go"
 	"fmt"
+	"slices"
 	"strings"
 )
 
 func main() {
 	var lines = ReadLines("day9", "input.txt")
-	testSamplesPart1()
-	solvePart1(lines)
-	printSolution(solvePart1(lines))
+	//testSamplesPart1()
+	//solvePart1(lines)
+	//printSolution(solvePart1(lines))
+
+	testPart2(ReadLines("day9", "sample0.txt"), 662985)
+	testPart2(ReadLines("day9", "sample.txt"), 2663193)
+	printSolution(solvePart2(lines))
 }
 func testSamplesPart1() {
 	priceTestSample := strings.Split(`F-7
@@ -31,6 +36,158 @@ func testPart1(sampleLines []string, expected int) {
 	if solution != expected {
 		panic(fmt.Sprintf("expected %d but got %d", expected, solution))
 	}
+}
+
+func testPart2(sampleLines []string, expected int) {
+	solution := solvePart2(sampleLines)
+	if solution != expected {
+		panic(fmt.Sprintf("expected %d but got %d", expected, solution))
+	}
+	println("Sample solved!", ToStr(expected))
+}
+
+type Path = []RowCol
+
+func solvePart2(lines []string) int {
+	grid := linesToGrid(lines)
+	fillPart1(grid)
+	blocks := countBlocks(grid)
+	gridSize := len(grid) * len(grid[0])
+	pathPiecesNeeded := gridSize - blocks
+	firstPathOption := Path{{0, 0}}
+	newQueue := []Path{firstPathOption}
+	queue := make([]Path, 0)
+	for len(newQueue) > 0 {
+		queue = newQueue
+		newQueue = make([]Path, 0)
+		for _, path := range queue {
+			if len(path) == pathPiecesNeeded {
+				addFullPath(grid, path)
+				return calcPrice(grid)
+			}
+
+			possibleNextPoints := getPossibleNextPoints(path, grid)
+			for _, otherPoint := range possibleNextPoints {
+				newPath := append(path, otherPoint)
+				newQueue = append(newQueue, newPath)
+			}
+		}
+	}
+	panic("no path found")
+}
+
+func addFullPath(grid [][]byte, path Path) {
+	for index := 1; index < len(path); index++ {
+		target := path[index]
+		grid[target.row][target.col] = calcVal(path[index-1], target, path[(index+1)%len(path)])
+	}
+}
+
+func addIncompletePath(grid [][]byte, path Path) {
+	for index := 1; index+1 < len(path); index++ {
+		target := path[index]
+		grid[target.row][target.col] = calcVal(path[index-1], target, path[(index+1)])
+	}
+}
+
+func calcVal(before RowCol, target RowCol, after RowCol) byte {
+	return calcVal_(before, target, after, false)
+}
+func calcVal_(before RowCol, target RowCol, after RowCol, retry bool) byte {
+	beforeUp := getOtherPoint(target, UP) == before
+	beforeDown := getOtherPoint(target, DOWN) == before
+	beforeRight := getOtherPoint(target, RIGHT) == before
+	afterLeft := getOtherPoint(target, LEFT) == after
+	afterRight := getOtherPoint(target, RIGHT) == after
+	afterDown := getOtherPoint(target, DOWN) == after
+	if beforeUp && afterLeft {
+		return 'J'
+	}
+	if beforeUp && afterDown {
+		return '|'
+	}
+	if beforeUp && afterRight {
+		return 'L'
+	}
+	if beforeDown && afterLeft {
+		return '7'
+	}
+	if beforeDown && afterRight {
+		return 'F'
+	}
+	if beforeRight && afterLeft {
+		return '-'
+	}
+	if retry {
+		panic("looping")
+	}
+	return calcVal_(after, target, before, true)
+}
+
+func getPossibleNextPoints(path Path, grid_ [][]byte) []RowCol {
+	grid := make([][]byte, len(grid_))
+	for i, row := range grid_ {
+		grid[i] = make([]byte, len(row))
+		copy(grid[i], row)
+	}
+	addIncompletePath(grid, path)
+	head := path[len(path)-1]
+	headValue := grid[head.row][head.col]
+	if headValue != '.' && len(path) > 1 {
+		next := calcNext(path[len(path)-2], head, headValue)
+		if isInPath(path, next) {
+			return []RowCol{}
+		}
+		return []RowCol{next}
+	}
+	up, right, down, left := getSurroundingValues(head, grid)
+	canGoUp := up == '.' || up == '|' || up == 'F' || up == '7'
+	canGoDown := down == '.' || down == '|' || down == 'J' || down == 'L'
+	canGoLeft := left == '.' || left == '-' || left == 'F' || left == 'L'
+	canGoRight := right == '.' || right == '-' || right == '7' || right == 'J'
+	options := make([]RowCol, 0)
+	if canGoUp {
+		options = append(options, getOtherPoint(head, UP))
+	}
+	if canGoDown {
+		options = append(options, getOtherPoint(head, DOWN))
+	}
+	if canGoLeft {
+		options = append(options, getOtherPoint(head, LEFT))
+	}
+	if canGoRight {
+		options = append(options, getOtherPoint(head, RIGHT))
+	}
+	optionsNotInPath := make([]RowCol, 0)
+	for _, opt := range options {
+		if !isInPath(path, opt) {
+			optionsNotInPath = append(optionsNotInPath, opt)
+		}
+	}
+	return optionsNotInPath
+}
+
+func calcNext(before RowCol, target RowCol, value byte) RowCol {
+	for _, nextOpt := range getSurroundingPoints(target) {
+		if nextOpt != before && calcVal(before, target, nextOpt) == value {
+			return nextOpt
+		}
+	}
+	panic("calcNext fail")
+}
+
+func isInPath(path Path, opt RowCol) bool {
+	return slices.Contains(path, opt)
+}
+
+func countBlocks(grid [][]byte) int {
+	blocks := 0
+	for _, point := range getPoints(grid) {
+		if getValue(point, grid) == '#' {
+			blocks++
+		}
+	}
+	return blocks
 }
 
 func printSolution(partSolution int) {
@@ -66,15 +223,21 @@ func getOffset(dir DIR) RowCol {
 	}
 }
 
-func getOther(point RowCol, dir DIR, grid [][]byte) uint8 {
+func getOtherValue(point RowCol, dir DIR, grid [][]byte) uint8 {
+	rowCol := getOtherPoint(point, dir)
+	return getValue(rowCol, grid)
+}
+
+func getOtherPoint(point RowCol, dir DIR) RowCol {
 	offset := getOffset(dir)
 	row := point.row + offset.row
 	col := point.col + offset.col
-	return getValue(RowCol{row, col}, grid)
+	rowCol := RowCol{row, col}
+	return rowCol
 }
 
 func tryInfer(point RowCol, lines [][]byte) uint8 {
-	up, right, down, left := getSurroundings(point, lines)
+	up, right, down, left := getSurroundingValues(point, lines)
 	mustGoUp := up == '|' || up == 'F' || up == '7'
 	canGoUp := up == '.' || mustGoUp
 	mustGoDown := down == '|' || down == 'J' || down == 'L'
@@ -154,34 +317,45 @@ func getValue(p RowCol, lines [][]byte) uint8 {
 	return 0
 }
 
-func getSurroundings(point RowCol, lines [][]byte) (uint8, uint8, uint8, uint8) {
-	up := getOther(point, UP, lines)
-	right := getOther(point, RIGHT, lines)
-	down := getOther(point, DOWN, lines)
-	left := getOther(point, LEFT, lines)
+func getSurroundingValues(point RowCol, lines [][]byte) (uint8, uint8, uint8, uint8) {
+	up := getOtherValue(point, UP, lines)
+	right := getOtherValue(point, RIGHT, lines)
+	down := getOtherValue(point, DOWN, lines)
+	left := getOtherValue(point, LEFT, lines)
 	return up, right, down, left
+}
+
+func getSurroundingPoints(point RowCol) []RowCol {
+	up := getOtherPoint(point, UP)
+	right := getOtherPoint(point, RIGHT)
+	down := getOtherPoint(point, DOWN)
+	left := getOtherPoint(point, LEFT)
+	return []RowCol{up, right, down, left}
 }
 
 func solvePart1(lines []string) int {
 	grid := linesToGrid(lines)
-	newQueue := getPoints(grid)
-	queue := make([]RowCol, 0)
-	for len(newQueue) != len(queue) {
-		queue = newQueue
-		newQueue = make([]RowCol, 0)
-		for _, point := range queue {
+	fillPart1(grid)
+	return calcPrice(grid)
+}
+
+func fillPart1(grid [][]byte) {
+	newQueue_ := getPoints(grid)
+	queue_ := make([]RowCol, 0)
+	for len(newQueue_) != len(queue_) {
+		queue_ = newQueue_
+		newQueue_ = make([]RowCol, 0)
+		for _, point := range queue_ {
 			if getValue(point, grid) == '.' {
 				newValue := tryInfer(point, grid)
 				if newValue != '.' {
 					grid[point.row][point.col] = newValue
 				} else {
-					newQueue = append(newQueue, point)
+					newQueue_ = append(newQueue_, point)
 				}
 			}
 		}
 	}
-
-	return calcPrice(grid)
 }
 
 func calcPrice(grid [][]byte) int {
