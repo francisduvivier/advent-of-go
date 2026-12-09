@@ -45,27 +45,91 @@ func (cmd Command) CanRun(valueMap map[string]RowCol, offsetMap map[string]RowCo
 			dependenciesMet++
 		}
 	}
-	if (cmd.typ == MID || cmd.typ == EXTEND) && dependenciesMet == 1 {
-		dep0 := cmd.dependencies[0]
-		_, dep0Met := valueMap[dep0]
-		if !dep0Met {
-			diffDependency := cmd.target + "-" + dep0 // only this diff needs to be checked, others automatically will be resolved anyways
-			_, eqDiffFound := findDiff(eqDiffMap, offsetMap, diffDependency)
 
-			if eqDiffFound {
-				dependenciesMet++
+	if cmd.typ == MID || cmd.typ == EXTEND {
+		dep0 := cmd.dependencies[0]
+		dep1 := cmd.dependencies[1]
+
+		if dependenciesMet < len(cmd.dependencies) {
+			eqDiffs_, hasEq_ := eqDiffMap[cmd.target+"-"+dep0]
+			otherKeyMap := make(map[string]bool)
+			otherKeyMap[dep0] = true
+			otherKeyMap[dep1] = true
+			if hasEq_ {
+				for _, eq := range eqDiffs_ {
+					diffParts := strings.Split(eq.key, "-")
+					_, diffPart0InMap := valueMap[diffParts[0]]
+
+					if diffPart0InMap && !mapHasKey(otherKeyMap, diffParts[0]) {
+						otherKeyMap[diffParts[0]] = true
+						dependenciesMet++
+					}
+					_, diffPart1InMap := valueMap[diffParts[1]]
+					if diffPart1InMap && !mapHasKey(otherKeyMap, diffParts[1]) {
+						otherKeyMap[diffParts[1]] = true
+						dependenciesMet++
+					}
+
+				}
 			}
-		} else {
-			dep1 := cmd.dependencies[1]
-			diffDependency := cmd.target + "-" + dep1 // only this diff needs to be checked, others automatically will be resolved anyways
-			_, diffFound := offsetMap[diffDependency]
-			if diffFound {
-				dependenciesMet++
+			eqDiffs2, hasEq2 := eqDiffMap[cmd.target+"-"+dep1]
+			if hasEq2 {
+				for _, eq := range eqDiffs2 {
+					diffParts := strings.Split(eq.key, "-")
+					_, diffPart0InMap := valueMap[diffParts[0]]
+					if diffPart0InMap && !mapHasKey(otherKeyMap, diffParts[0]) {
+						otherKeyMap[diffParts[0]] = true
+						dependenciesMet++
+					}
+					_, diffPart1InMap := valueMap[diffParts[1]]
+					if diffPart1InMap && !mapHasKey(otherKeyMap, diffParts[1]) {
+						otherKeyMap[diffParts[1]] = true
+						dependenciesMet++
+					}
+				}
+			}
+			eqDiffs3, hasEq3 := eqDiffMap[dep0+"-"+dep1]
+			if hasEq3 {
+				for _, eq := range eqDiffs3 {
+					diffParts := strings.Split(eq.key, "-")
+					_, diffPart0InMap := valueMap[diffParts[0]]
+					if diffPart0InMap && !mapHasKey(otherKeyMap, diffParts[0]) {
+						otherKeyMap[diffParts[0]] = true
+						dependenciesMet++
+					}
+					_, diffPart1InMap := valueMap[diffParts[1]]
+					if diffPart1InMap && !mapHasKey(otherKeyMap, diffParts[1]) {
+						otherKeyMap[diffParts[1]] = true
+						dependenciesMet++
+					}
+				}
+			}
+		}
+
+		if dependenciesMet == 1 {
+			_, dep0Met := valueMap[dep0]
+			if !dep0Met {
+				diffDependency := cmd.target + "-" + dep0 // only this diff needs to be checked, others automatically will be resolved anyways
+				_, eqDiffFound := findDiff(eqDiffMap, offsetMap, diffDependency)
+				if eqDiffFound {
+					dependenciesMet++
+				}
+			} else {
+				diffDependency := cmd.target + "-" + dep1 // only this diff needs to be checked, others automatically will be resolved anyways
+				_, diffFound := offsetMap[diffDependency]
+				if diffFound {
+					dependenciesMet++
+				}
 			}
 		}
 	}
 
 	return dependenciesMet >= len(cmd.dependencies)
+}
+
+func mapHasKey(keyMap map[string]bool, s string) bool {
+	_, found := keyMap[s]
+	return found
 }
 
 func findDiff(eqDiffMap map[string][]EqualDiff, offsetMap map[string]RowCol, diffDependency string) (RowCol, bool) {
@@ -109,11 +173,20 @@ func (cmd Command) Apply(valueMap map[string]RowCol, offsetMap map[string]RowCol
 		dep1 := cmd.dependencies[1]
 		dep1Val, dep1Met := valueMap[dep1]
 		if !dep0Met {
-			targetMinD0, _ := findDiff(eqDiffMap, offsetMap, cmd.target+"-"+dep0)
+			if !dep1Met {
+				panic("work to do here")
+			}
+			targetMinD0, found := findDiff(eqDiffMap, offsetMap, cmd.target+"-"+dep0)
+			if !found {
+				panic("work to do here")
+			}
 			valueMap[cmd.target] = RowCol{dep1Val.row - targetMinD0.row, dep1Val.col - targetMinD0.col}
 		} else {
 			if !dep1Met {
-				targetMinD1, _ := findDiff(eqDiffMap, offsetMap, cmd.target+"-"+dep1)
+				targetMinD1, found := findDiff(eqDiffMap, offsetMap, cmd.target+"-"+dep1)
+				if !found {
+					panic("work to do here")
+				}
 				valueMap[cmd.target] = RowCol{dep0Val.row - targetMinD1.row, dep0Val.col - targetMinD1.col}
 			} else {
 				valueMap[cmd.target] = RowCol{dep0Val.row + (dep1Val.row-dep0Val.row)/2, dep0Val.col + (dep1Val.col-dep0Val.col)/2}
