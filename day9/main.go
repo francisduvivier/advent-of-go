@@ -21,6 +21,7 @@ L-J`, "\n")
 	if samplePrice != 50104 {
 		panic("calcPrice not working")
 	}
+	testPart1(ReadLines("day9", "sample0.txt"), 290521)
 	testPart1(ReadLines("day9", "sample.txt"), 1853455)
 	println("testSamplesPart1 ok!")
 }
@@ -153,10 +154,6 @@ func getValue(p RowCol, lines [][]byte) uint8 {
 	return 0
 }
 
-func setPoint(point RowCol, lines [][]byte, newVal uint8) {
-
-}
-
 func getSurroundings(point RowCol, lines [][]byte) (uint8, uint8, uint8, uint8) {
 	up := getOther(point, UP, lines)
 	right := getOther(point, RIGHT, lines)
@@ -173,11 +170,13 @@ func solvePart1(lines []string) int {
 		queue = newQueue
 		newQueue = make([]RowCol, 0)
 		for _, point := range queue {
-			newValue := tryInfer(point, grid)
-			if newValue != '.' {
-				setPoint(point, grid, newValue)
-			} else {
-				newQueue = append(newQueue, point)
+			if getValue(point, grid) == '.' {
+				newValue := tryInfer(point, grid)
+				if newValue != '.' {
+					grid[point.row][point.col] = newValue
+				} else {
+					newQueue = append(newQueue, point)
+				}
 			}
 		}
 	}
