@@ -20,40 +20,38 @@ func solvePart2(lines []string) int {
 	for i, line := range lines {
 		ops[i] = lineToOp(line)
 	}
-	validOptsMap := make(map[int64]bool)
-	valids := getOptionsRec(2026, ops, len(lines)-1, validOptsMap)
-	return valids
+	validOptsMap := make(map[int]map[int]bool)
+	for i := -1; i < len(lines); i++ {
+		validOptsMap[i] = make(map[int]bool)
+	}
+	getOptionsRec(2026, ops, len(ops)-1, validOptsMap)
+	return len(validOptsMap[-1])
 }
 
-//type OptAtIndex struct {
-//	opt   int
-//	index int
-//}
-
-func getOptionsRec(currAcc int, ops []Op, opIndex int, foundOptions map[int64]bool) int {
-	if foundOptions[int64(opIndex)<<20+int64(currAcc)] {
-		return 0
+func getOptionsRec(currAcc int, ops []Op, opIndex int, foundOptions map[int]map[int]bool) {
+	if foundOptions[opIndex][currAcc] {
+		println("Duplicate found! at index ", ToStr(opIndex), ToStr(currAcc))
+		return
 	}
-	foundOptions[int64(opIndex)<<20+int64(currAcc)] = true
+	foundOptions[opIndex][currAcc] = true
+
 	if opIndex == -1 {
-		return 1
+		if len(foundOptions[-1])%1000 == 0 {
+			println("Solution Found! total", ToStr(len(foundOptions[-1])))
+		}
+		return
 	}
 	op := ops[opIndex]
 	prevAcc := op.applyReverse(currAcc)
 	if op.ifOther == 0 {
-		return getOptionsRec(prevAcc, ops, opIndex-1, foundOptions)
+		getOptionsRec(prevAcc, ops, opIndex-1, foundOptions)
 	} else {
-		newValids := 0
-		if !op.checkIf(prevAcc) && op.checkIf(currAcc) {
-			return 0
-		}
 		if op.checkIf(prevAcc) {
-			newValids += getOptionsRec(prevAcc, ops, opIndex-1, foundOptions)
+			getOptionsRec(prevAcc, ops, opIndex-1, foundOptions)
 		}
 		if !op.checkIf(currAcc) {
-			newValids += getOptionsRec(currAcc, ops, opIndex-1, foundOptions)
+			getOptionsRec(currAcc, ops, opIndex-1, foundOptions)
 		}
-		return newValids
 	}
 }
 
