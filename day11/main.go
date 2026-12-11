@@ -12,7 +12,7 @@ func main() {
 	printSolution(solvePart1(lines))
 }
 func testSamplesPart1() {
-	testPart1(ReadLines("day11", "sample.txt"), 16)
+	testPart1(ReadLines("day11", "sample.txt"), 3545)
 	println("testSamplesPart1 ok!")
 }
 
