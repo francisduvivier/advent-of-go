@@ -10,6 +10,58 @@ func main() {
 	var lines = ReadLines("day11", "input.txt")
 	testSamplesPart1()
 	printSolution(solvePart1(lines))
+	testPart2(ReadLines("day11", "sample.txt"), 40)
+	println("testSamplesPart2 ok!")
+	printSolution(solvePart2(lines))
+}
+
+func solvePart2(lines []string) int {
+	ops := make([]Op, len(lines))
+	for i, line := range lines {
+		ops[i] = lineToOp(line)
+	}
+	validOptsMap := make(map[int64]bool)
+	valids := getOptionsRec(2026, ops, len(lines)-1, validOptsMap)
+	return valids
+}
+
+//type OptAtIndex struct {
+//	opt   int
+//	index int
+//}
+
+func getOptionsRec(currAcc int, ops []Op, opIndex int, foundOptions map[int64]bool) int {
+	if foundOptions[int64(opIndex)<<20+int64(currAcc)] {
+		return 0
+	}
+	foundOptions[int64(opIndex)<<20+int64(currAcc)] = true
+	if opIndex == -1 {
+		return 1
+	}
+	op := ops[opIndex]
+	prevAcc := op.applyReverse(currAcc)
+	if op.ifOther == 0 {
+		return getOptionsRec(prevAcc, ops, opIndex-1, foundOptions)
+	} else {
+		newValids := 0
+		if !op.checkIf(prevAcc) && op.checkIf(currAcc) {
+			return 0
+		}
+		if op.checkIf(prevAcc) {
+			newValids += getOptionsRec(prevAcc, ops, opIndex-1, foundOptions)
+		}
+		if !op.checkIf(currAcc) {
+			newValids += getOptionsRec(currAcc, ops, opIndex-1, foundOptions)
+		}
+		return newValids
+	}
+}
+
+func testPart2(lines []string, expected int) {
+	solution := solvePart2(lines)
+	if solution != expected {
+		panic(fmt.Sprintf("expected %d but got %d", expected, solution))
+	}
 }
 
 func testSamplesPart1() {
@@ -62,10 +114,19 @@ type Op struct {
 }
 
 func (o Op) apply(acc int) int {
-	if o.ifSign == 0 || acc*int(o.ifSign) > o.ifOther*int(o.ifSign) {
+	if o.ifSign == 0 || o.checkIf(acc) {
 		return int(o.sign)*acc + o.val // = acc + val or -acc - val
 	}
 	return acc
+}
+
+func (op Op) applyReverse(number int) int {
+	updatedVal := -1 * int(op.sign) * op.val
+	return (Op{op.sign, updatedVal, 0, 0}).apply(number)
+}
+
+func (o Op) checkIf(acc int) bool {
+	return acc*int(o.ifSign) > o.ifOther*int(o.ifSign)
 }
 
 func lineToOp(line string) Op {
