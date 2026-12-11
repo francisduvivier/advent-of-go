@@ -8,16 +8,11 @@ import (
 
 func main() {
 	var lines = ReadLines("day11", "input.txt")
-	solvePart1(lines)
 	testSamplesPart1()
 	printSolution(solvePart1(lines))
 }
-func testSamplesPart1() {
-	testPart1(ReadLines("day11", "sample.txt"), 3545)
-	println("testSamplesPart1 ok!")
-}
 
-func testPart1(sampleLines []string, expected int) {
+func testSamplesPart1() {
 	if (lineToOp("acc = -112344243972857 - acc if acc < -56315680381979") != Op{
 		-1,
 		-112344243972857,
@@ -44,6 +39,11 @@ func testPart1(sampleLines []string, expected int) {
 	if lineToOp("acc = -112344243972857 - acc if acc < -56315680381979").apply(-56315680381979-1) != -112344243972857-(-56315680381979-1) {
 		panic("apply not working 3")
 	}
+	testPart1(ReadLines("day11", "sample.txt"), 3545)
+	println("testSamplesPart1 ok!")
+}
+
+func testPart1(sampleLines []string, expected int) {
 	solution := solvePart1(sampleLines)
 	if solution != expected {
 		panic(fmt.Sprintf("expected %d but got %d", expected, solution))
