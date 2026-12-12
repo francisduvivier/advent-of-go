@@ -12,21 +12,21 @@ func main() {
 	printSolution(solvePart1(lines))
 }
 func testSamplesPart1() {
-	testPart1(ReadLines("dayx", "sample.txt"), 16)
+	testPart(ReadLines("dayx", "sample.txt"), solvePart1, 16)
 	println("testSamplesPart1 ok!")
 }
 
-func testPart1(sampleLines []string, expected int) {
-	solution := solvePart1(sampleLines)
+func testPart(sampleLines []string, solver func(lines []string) int, expected int) {
+	solution := solver(sampleLines)
 	if solution != expected {
 		panic(fmt.Sprintf("expected %d but got %d", expected, solution))
 	}
 }
 
-func printSolution(partSolution interface{}) {
-	println("Part solution! ", partSolution)
+func printSolution(partSolution int) {
+	println("Part solution! ", ToStr(partSolution))
 }
 
-func solvePart1(lines []string) interface{} {
+func solvePart1(lines []string) int {
 	return 0 // TODO
 }
