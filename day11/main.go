@@ -36,7 +36,7 @@ func getOptionsRec(currAcc int, ops []Op, opIndex int, foundOptions map[int]map[
 	foundOptions[opIndex][currAcc] = true
 
 	if opIndex == -1 {
-		if len(foundOptions[-1])%1000 == 0 {
+		if len(foundOptions[-1])%1000000 == 0 {
 			println("Solution Found! total", ToStr(len(foundOptions[-1])))
 		}
 		return
