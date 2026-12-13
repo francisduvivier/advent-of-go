@@ -30,3 +30,11 @@ func printSolution(partSolution int) {
 func solvePart1(lines []string) int {
 	return 0 // TODO
 }
+
+type PathCost struct {
+	tileName string
+	recLevel int
+	cost int64
+}
+shortestPathRec
+findShortestPathRec()
